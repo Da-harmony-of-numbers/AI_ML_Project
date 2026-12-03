@@ -1,0 +1,9 @@
+# Raw videos (personal information) — not uploaded
+**/raw_videos/
+**/*.mp4
+
+# Caches / editor settings
+__pycache__/
+*.py[cod]
+.vscode/
+.DS_Store
