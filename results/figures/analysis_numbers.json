@@ -1,0 +1,506 @@
+{
+ "dataset_source": {
+  "Hand-Wave": {
+   "YouTube": 1,
+   "UTD-MHAD": 7,
+   "Weizmann": 4
+  },
+  "Pick-Up": {
+   "YouTube": 3,
+   "UTD-MHAD": 3,
+   "Weizmann": 6
+  },
+  "Sit-to-Stand": {
+   "YouTube": 4,
+   "UTD-MHAD": 8,
+   "Weizmann": 0
+  }
+ },
+ "dataset_view": {
+  "Hand-Wave": {
+   "front_0": 12,
+   "oblique_30": 0,
+   "oblique_45": 0,
+   "side_90": 0
+  },
+  "Pick-Up": {
+   "front_0": 3,
+   "oblique_30": 1,
+   "oblique_45": 0,
+   "side_90": 8
+  },
+  "Sit-to-Stand": {
+   "front_0": 9,
+   "oblique_30": 0,
+   "oblique_45": 1,
+   "side_90": 2
+  }
+ },
+ "progression": {
+  "exp0": {
+   "clip_acc": 0.806,
+   "window_macro_f1": 0.567,
+   "window_acc": 0.572,
+   "train_acc": 1.0,
+   "gap": 0.428,
+   "window_f1_seeds": [
+    0.57,
+    0.566,
+    0.566
+   ],
+   "clip_acc_seeds": [
+    0.806,
+    0.806,
+    0.806
+   ]
+  },
+  "exp1": {
+   "clip_acc": 0.778,
+   "window_macro_f1": 0.672,
+   "window_acc": 0.672,
+   "train_acc": 0.995,
+   "gap": 0.323,
+   "window_f1_seeds": [
+    0.655,
+    0.681,
+    0.68
+   ],
+   "clip_acc_seeds": [
+    0.75,
+    0.778,
+    0.806
+   ]
+  },
+  "exp2": {
+   "clip_acc": 0.898,
+   "window_macro_f1": 0.722,
+   "window_acc": 0.726,
+   "train_acc": 0.992,
+   "gap": 0.266,
+   "window_f1_seeds": [
+    0.707,
+    0.714,
+    0.745
+   ],
+   "clip_acc_seeds": [
+    0.861,
+    0.917,
+    0.917
+   ]
+  },
+  "exp3": {
+   "clip_acc": 0.907,
+   "window_macro_f1": 0.779,
+   "window_acc": 0.787,
+   "train_acc": 0.975,
+   "gap": 0.187,
+   "window_f1_seeds": [
+    0.833,
+    0.794,
+    0.71
+   ],
+   "clip_acc_seeds": [
+    0.944,
+    0.917,
+    0.861
+   ]
+  }
+ },
+ "per_class_f1": {
+  "exp0": {
+   "Hand-Wave": 0.8961,
+   "Pick-Up": 0.3322,
+   "Sit-to-Stand": 0.4729
+  },
+  "exp1": {
+   "Hand-Wave": 0.9209,
+   "Pick-Up": 0.4718,
+   "Sit-to-Stand": 0.6232
+  },
+  "exp2": {
+   "Hand-Wave": 0.921,
+   "Pick-Up": 0.547,
+   "Sit-to-Stand": 0.698
+  },
+  "exp3": {
+   "Hand-Wave": 0.8844,
+   "Pick-Up": 0.6672,
+   "Sit-to-Stand": 0.7848
+  }
+ },
+ "confusion_window": {
+  "exp0": [
+   [
+    50,
+    0,
+    2
+   ],
+   [
+    2,
+    16,
+    37
+   ],
+   [
+    8,
+    27,
+    30
+   ]
+  ],
+  "exp3": [
+   [
+    64,
+    0,
+    2
+   ],
+   [
+    6,
+    38,
+    27
+   ],
+   [
+    6,
+    5,
+    81
+   ]
+  ]
+ },
+ "window_acc_by_fps": {
+  "exp0": {
+   "15 fps": {
+    "acc": 0.867,
+    "n": 30
+   },
+   "25 fps": {
+    "acc": 0.787,
+    "n": 47
+   },
+   "30 fps": {
+    "acc": 0.189,
+    "n": 74
+   },
+   "60 fps": {
+    "acc": 0.905,
+    "n": 21
+   }
+  },
+  "exp1": {
+   "15 fps": {
+    "acc": 0.919,
+    "n": 86
+   },
+   "25 fps": {
+    "acc": 0.814,
+    "n": 59
+   },
+   "30 fps": {
+    "acc": 0.27,
+    "n": 74
+   },
+   "60 fps": {
+    "acc": 0.9,
+    "n": 10
+   }
+  }
+ },
+ "lean_axis": {
+  "side view, camera coords": {
+   "x": 0.67,
+   "z": 0.26
+  },
+  "side view, body coords": {
+   "x": 0.13,
+   "z": 0.73
+  },
+  "front view, camera coords": {
+   "x": 0.07,
+   "z": 0.74
+  },
+  "front view, body coords": {
+   "x": 0.16,
+   "z": 0.72
+  }
+ },
+ "clip_acc_by_view_pickup_sts": {
+  "front 0°": {
+   "n": 12,
+   "exp0": 0.833,
+   "exp1": 0.833,
+   "exp2": 1.0,
+   "exp3": 0.917
+  },
+  "side 90°": {
+   "n": 10,
+   "exp0": 0.6,
+   "exp1": 0.5,
+   "exp2": 0.7,
+   "exp3": 0.8
+  },
+  "oblique 30/45°": {
+   "n": 2,
+   "exp0": 0.5,
+   "exp1": 0.5,
+   "exp2": 0.5,
+   "exp3": 0.5
+  }
+ },
+ "wrong_clips": {
+  "exp0": [
+   "pickup_01_yt_N2fS83qF4lA",
+   "pickup_02_yt_4rc1aya3yW0",
+   "pickup_03_yt_gkMW-hLJzhA",
+   "pickup_11_utd_s6",
+   "pickup_12_utd_s8",
+   "sittostand_01_yt_t9VcbcNEW4E",
+   "sittostand_03_yt_9FwV5CKn9-Y"
+  ],
+  "exp1": [
+   "pickup_01_yt_N2fS83qF4lA",
+   "pickup_02_yt_4rc1aya3yW0",
+   "pickup_03_yt_gkMW-hLJzhA",
+   "pickup_04_weiz_eli",
+   "pickup_11_utd_s6",
+   "pickup_12_utd_s8",
+   "sittostand_01_yt_t9VcbcNEW4E",
+   "sittostand_03_yt_9FwV5CKn9-Y"
+  ],
+  "exp2": [
+   "pickup_01_yt_N2fS83qF4lA",
+   "pickup_02_yt_4rc1aya3yW0",
+   "pickup_03_yt_gkMW-hLJzhA",
+   "sittostand_01_yt_t9VcbcNEW4E"
+  ],
+  "exp3": [
+   "pickup_01_yt_N2fS83qF4lA",
+   "pickup_02_yt_4rc1aya3yW0",
+   "pickup_03_yt_gkMW-hLJzhA",
+   "pickup_12_utd_s8"
+  ]
+ },
+ "kinematics": [
+  {
+   "stem": "pickup_01_yt_N2fS83qF4lA",
+   "cls": "Pick-Up",
+   "knee": 58.05,
+   "lean": 56.5,
+   "wrist": 0.23,
+   "wrong": true
+  },
+  {
+   "stem": "pickup_02_yt_4rc1aya3yW0",
+   "cls": "Pick-Up",
+   "knee": 59.64,
+   "lean": 29.37,
+   "wrist": 1.23,
+   "wrong": true
+  },
+  {
+   "stem": "pickup_03_yt_gkMW-hLJzhA",
+   "cls": "Pick-Up",
+   "knee": 128.35,
+   "lean": 25.66,
+   "wrist": 1.3,
+   "wrong": true
+  },
+  {
+   "stem": "pickup_04_weiz_eli",
+   "cls": "Pick-Up",
+   "knee": 98.12,
+   "lean": 66.76,
+   "wrist": 0.61,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_05_weiz_ido",
+   "cls": "Pick-Up",
+   "knee": 87.66,
+   "lean": 125.41,
+   "wrist": -0.11,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_06_weiz_ira",
+   "cls": "Pick-Up",
+   "knee": 99.42,
+   "lean": 80.48,
+   "wrist": 0.16,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_07_weiz_lena",
+   "cls": "Pick-Up",
+   "knee": 78.02,
+   "lean": 85.36,
+   "wrist": 0.79,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_08_weiz_lyova",
+   "cls": "Pick-Up",
+   "knee": 75.13,
+   "lean": 81.56,
+   "wrist": 0.32,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_09_weiz_moshe",
+   "cls": "Pick-Up",
+   "knee": 113.12,
+   "lean": 86.44,
+   "wrist": 0.1,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_10_utd_s1",
+   "cls": "Pick-Up",
+   "knee": 132.91,
+   "lean": 144.48,
+   "wrist": 0.3,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_11_utd_s6",
+   "cls": "Pick-Up",
+   "knee": 125.08,
+   "lean": 100.39,
+   "wrist": 0.25,
+   "wrong": false
+  },
+  {
+   "stem": "pickup_12_utd_s8",
+   "cls": "Pick-Up",
+   "knee": 68.23,
+   "lean": 63.12,
+   "wrist": 0.06,
+   "wrong": true
+  },
+  {
+   "stem": "sittostand_01_yt_t9VcbcNEW4E",
+   "cls": "Sit-to-Stand",
+   "knee": 79.59,
+   "lean": 37.93,
+   "wrist": 1.55,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_02_yt_aB1LniT-Ns0",
+   "cls": "Sit-to-Stand",
+   "knee": 79.01,
+   "lean": 35.49,
+   "wrist": 1.17,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_03_yt_9FwV5CKn9-Y",
+   "cls": "Sit-to-Stand",
+   "knee": 88.24,
+   "lean": 34.67,
+   "wrist": 1.44,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_04_yt_HhD9BwZ_75U",
+   "cls": "Sit-to-Stand",
+   "knee": 62.11,
+   "lean": 40.6,
+   "wrist": 1.34,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_05_utd_s1",
+   "cls": "Sit-to-Stand",
+   "knee": 77.62,
+   "lean": 18.34,
+   "wrist": 1.11,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_06_utd_s2",
+   "cls": "Sit-to-Stand",
+   "knee": 66.64,
+   "lean": 25.94,
+   "wrist": 1.06,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_07_utd_s3",
+   "cls": "Sit-to-Stand",
+   "knee": 69.62,
+   "lean": 25.98,
+   "wrist": 0.92,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_08_utd_s4",
+   "cls": "Sit-to-Stand",
+   "knee": 90.53,
+   "lean": 26.89,
+   "wrist": 1.25,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_09_utd_s5",
+   "cls": "Sit-to-Stand",
+   "knee": 68.39,
+   "lean": 32.96,
+   "wrist": 1.06,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_10_utd_s6",
+   "cls": "Sit-to-Stand",
+   "knee": 67.13,
+   "lean": 56.78,
+   "wrist": 0.89,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_11_utd_s7",
+   "cls": "Sit-to-Stand",
+   "knee": 79.86,
+   "lean": 39.84,
+   "wrist": 1.18,
+   "wrong": false
+  },
+  {
+   "stem": "sittostand_12_utd_s8",
+   "cls": "Sit-to-Stand",
+   "knee": 74.74,
+   "lean": 49.42,
+   "wrist": 1.05,
+   "wrong": false
+  }
+ ],
+ "confidence_exp3": {
+  "correct_mean": 0.888,
+  "wrong_mean": 0.68,
+  "n_correct": 183,
+  "n_wrong": 46,
+  "wrong_above_0.8": 0.261,
+  "correct_above_0.8": 0.776
+ },
+ "clip_transitions": {
+  "exp0->exp1": {
+   "fixed": [],
+   "broken": [
+    "pickup_04_weiz_eli"
+   ]
+  },
+  "exp1->exp2": {
+   "fixed": [
+    "pickup_04_weiz_eli",
+    "pickup_11_utd_s6",
+    "pickup_12_utd_s8",
+    "sittostand_03_yt_9FwV5CKn9-Y"
+   ],
+   "broken": []
+  },
+  "exp2->exp3": {
+   "fixed": [
+    "sittostand_01_yt_t9VcbcNEW4E"
+   ],
+   "broken": [
+    "pickup_12_utd_s8"
+   ]
+  }
+ }
+}

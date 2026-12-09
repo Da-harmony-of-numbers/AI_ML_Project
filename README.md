@@ -24,6 +24,7 @@ pip install -r requirements.txt
 python scripts/p1_2_post_processing.py   # keypoint → data/processed/{raw, r30, r30_post}  (r30 = PTS 기준 30 Hz 리샘플링)
 python scripts/p2_create_dataset.py      # 사람(group_id) 단위 5-fold 분할 + 30프레임 윈도우 → data/dataset/
 python scripts/p3_train_mlp.py --exp all # Exp 0~3 학습·평가 → results/, checkpoints/  (CPU 약 5분)
+python scripts/analyze_results.py        # 분석 그래프 → results/figures/  (선택)
 ```
 
 - 실험 하나만 돌리려면 `--exp exp3`처럼 지정합니다.
@@ -44,7 +45,11 @@ python scripts/p4_predict.py --input data/test_keypoints/<Class>/<file>.npz
 - 터미널에 표시되는 Viser 주소에서 3D 포즈를 볼 수 있습니다. 출력만 보려면 `--no-viser`를 붙입니다.
 
 ## 4. Results
-사람 단위 5-fold 교차검증, 36개 클립, seed 3개 평균 ± 표준편차입니다. 진단 → 변경 → 결과 → 해석은 [`results/experiments.md`](results/experiments.md)에 있습니다.
+사람 단위 5-fold 교차검증, 36개 클립, seed 3개 평균 ± 표준편차입니다.
+- 진단 → 변경 → 결과 → 해석: [`results/experiments.md`](results/experiments.md)
+- 그래프를 포함한 상세 분석 (데이터 편중, 실험별 원인, 클립별 변화, 실패 분석, 한계): [`results/analysis.md`](results/analysis.md)
+
+![Experiment progression](results/figures/fig2_progression.png)
 
 | Exp | 바꾼 것 | 윈도우 macro-F1 | 클립 정확도 | 학습−검증 차이 |
 |---|---|---:|---:|---:|
@@ -75,6 +80,7 @@ python scripts/p4_predict.py --input data/test_keypoints/<Class>/<file>.npz
 │   ├── p2_create_dataset.py         # 사람 단위 fold 분할 + 윈도우 생성
 │   ├── p3_train_mlp.py              # Exp 0~3 학습·평가 (ActionMLP, TemporalCNN)
 │   ├── p4_predict.py                # 테스트 입력 예측 + 시각화
+│   ├── analyze_results.py           # 분석 그래프·수치 (results/figures/)
 │   └── collect_dataset.py, topup_dataset.py, prune_and_refill.py   # 학습 영상 수집·선별 기록 (영상 필요)
 ├── utils/            # pose_data.py (로드·리샘플링·특징), motion_postproc.py, viser_test.py
 ├── data/
@@ -83,5 +89,5 @@ python scripts/p4_predict.py --input data/test_keypoints/<Class>/<file>.npz
 │   ├── test_keypoints/   # 직접 촬영 테스트 keypoint
 │   └── dataset/          # labels.json, videos.csv (fold), 윈도우 .npz는 p2가 생성
 ├── checkpoints/      # final_model.pth (= exp3), exp0~exp3.pth
-└── results/          # experiments.md, summary.md, exp*/ 혼동 행렬·학습 곡선·클립별 예측
+└── results/          # analysis.md, experiments.md, summary.md, figures/, exp*/ 혼동 행렬·학습 곡선·예측
 ```

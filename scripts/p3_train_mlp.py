@@ -219,6 +219,19 @@ def run_experiment(name):
     save_curves(curves, out_dir / "learning_curve.png", name)
 
     win_correct = (oof_mean.argmax(1) == y)
+    # window-level out-of-fold predictions (seed-averaged), in time order within each clip
+    with open(out_dir / "predictions_window.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["stem", "class", "window", "start_s", "pred", "correct"] + [f"p_{c}" for c in classes])
+        rate = {i: (30.0 if cfg["variant"] != "raw" else float(v["fps"])) for i, v in enumerate(videos)}
+        k_in_clip = {}
+        for n in range(len(y)):
+            i = int(vidx[n])
+            k = k_in_clip.get(i, 0)
+            k_in_clip[i] = k + 1
+            w.writerow([videos[i]["stem"], videos[i]["class"], k, round(k * 15 / rate[i], 3),
+                        classes[int(oof_mean[n].argmax())], int(win_correct[n])]
+                       + [round(float(p), 4) for p in oof_mean[n]])
     with open(out_dir / "predictions_clip.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["stem", "class", "source", "view", "fps", "group_id", "fold", "n_windows",
@@ -292,6 +305,9 @@ def save_curves(curves, path, name):
     import matplotlib.pyplot as plt
 
     ep = np.arange(1, EPOCHS + 1)
+    with open(path.parent / "curves.json", "w", encoding="utf-8") as f:
+        json.dump({k: np.mean([h[k] for h in curves], 0).round(4).tolist()
+                   for k in ("train_loss", "train_acc", "val_loss", "val_acc")}, f)
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
     for ax, key in zip(axes, ("loss", "acc")):
         for split, color in (("train", "#2a6fdb"), ("val", "#e07b39")):
