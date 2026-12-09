@@ -1,9 +1,23 @@
-# Raw videos (personal information) — not uploaded
-**/raw_videos/
-**/*.mp4
+# Raw videos (personal info / copyright / large files)
+data/raw_videos/
+data/test_videos/
+*.mp4
+*.mov
+*.avi
+*.mkv
 
-# Caches / editor settings
+# Intermediate & temporary outputs
+outputs/_tmp_dl/
+data/processed/
+data/output/
+
+# Python / OS / IDE
 __pycache__/
 *.py[cod]
-.vscode/
 .DS_Store
+.vscode/
+.idea/
+.env
+
+# Preview / contact-sheet images contain frames (faces) from source videos — keep local only
+outputs/

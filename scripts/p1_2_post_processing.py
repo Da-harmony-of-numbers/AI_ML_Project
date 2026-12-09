@@ -1,15 +1,19 @@
 import os
+import sys
+import json
 import numpy as np
 import pandas as pd
 from glob import glob
-import os, sys
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
+
 from utils.viser_test import PoseViser
+from utils.motion_postproc import load_raw_keypoints_with_vis, create_enhanced_target
 
 RAW_KEYPOINTS_DIR = os.path.join(ROOT, "data", "raw_keypoints")
+MANIFEST_PATH = os.path.join(ROOT, "data", "raw_videos", "video_manifest.json")
 OUT_DIR = os.path.join(ROOT, "data", "processed")
 
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -56,28 +60,32 @@ def create_height_corrected_target(raw_seq):
 
     return seq
 
-def export_unity_csv(motion, output_path):
+
+def export_unity_csv(motion, output_path, visibility=None, frame_ids=None):
     """
     motion: (T, 33, 3)
     Export Unity-compatible CSV.
     """
+    # visibility 미지정 시 Unity 로더 호환 기본값(1.0) 기록
 
     T, n_landmarks, _ = motion.shape
 
     rows = []
 
     for t in range(T):
+        f_out = int(frame_ids[t]) if frame_ids is not None else t
         for landmark in range(n_landmarks):
 
             x, y, z = motion[t, landmark]
+            vis_out = float(visibility[t, landmark]) if visibility is not None else 1.0
 
             rows.append([
-                t,
+                f_out,
                 landmark,
                 float(x),
                 float(y),
                 float(z),
-                1.0
+                vis_out
             ])
 
     df = pd.DataFrame(
@@ -92,13 +100,8 @@ def export_unity_csv(motion, output_path):
         ]
     )
 
-    # 문자열 경로 처리
     output_path = os.path.abspath(output_path)
-
-    os.makedirs(
-        os.path.dirname(output_path),
-        exist_ok=True
-    )
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
     df.to_csv(
         output_path,
@@ -106,52 +109,53 @@ def export_unity_csv(motion, output_path):
         encoding="utf-8"
     )
 
-    print(f"Unity CSV saved: {output_path}")
-    print(f"Frames: {T}")
-    print(f"Landmarks: {n_landmarks}")
-    print(f"Total rows: {len(df)}")
+    print(f"Unity CSV saved: {output_path} (Frames: {T})")
+
+
+def _load_fps_lookup():
+    fps_lookup = {}
+    if os.path.exists(MANIFEST_PATH):
+        with open(MANIFEST_PATH, encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        for cls_items in manifest.values():
+            for it in cls_items:
+                stem = os.path.splitext(it["filename"])[0]
+                fps_lookup[stem] = float(it.get("fps") or 30.0)
+    return fps_lookup
+
 
 def main():
+    fps_lookup = _load_fps_lookup()
     paths = sorted(glob(f"{RAW_KEYPOINTS_DIR}/**/*.npz", recursive=True))
     print(f"Found {len(paths)} raw keypoint files")
 
     for path in paths:
         base = os.path.basename(path).replace(".npz", "")
         cls_name = os.path.basename(os.path.dirname(path))
+        fps = fps_lookup.get(base, 30.0)
+
         raw_cls_dir = os.path.join(OUT_DIR, "raw", cls_name)
         target_cls_dir = os.path.join(OUT_DIR, "target", cls_name)
+        enhanced_cls_dir = os.path.join(OUT_DIR, "enhanced", cls_name)
         os.makedirs(raw_cls_dir, exist_ok=True)
         os.makedirs(target_cls_dir, exist_ok=True)
+        os.makedirs(enhanced_cls_dir, exist_ok=True)
 
-        # -------------------------------
-        # 1) Load raw BlazePose sequence
-        # -------------------------------
-        raw_seq = load_raw_keypoints(path)      # (T,33,3)
-        raw_out_path = os.path.join(raw_cls_dir, f"{base}_raw.npy")
-        np.save(raw_out_path, raw_seq)
-        print(f"Saved raw → {raw_out_path}")
+        # 1) Load raw BlazePose sequence (+ visibility)
+        raw_seq, vis_seq = load_raw_keypoints_with_vis(path)
+        np.save(os.path.join(raw_cls_dir, f"{base}_raw.npy"), raw_seq)
 
-        # ---------------------------------------
-        # 2) Create height-corrected target (GT)
-        # ---------------------------------------
+        # 2) Provided baseline height-corrected target
         target_seq = create_height_corrected_target(raw_seq)
-        target_out_path = os.path.join(target_cls_dir, f"{base}_target.npy")
-        np.save(target_out_path, target_seq)
-        print(f"Saved target → {target_out_path}")
+        np.save(os.path.join(target_cls_dir, f"{base}_target.npy"), target_seq)
+        export_unity_csv(target_seq, os.path.join(OUT_DIR, "baseline_csv", f"{base}_target.csv"))
 
-        OUTPUT_PATH = (
-                os.path.join(OUT_DIR, "baseline_csv",
-                f"{base}_target.csv")
-            )
-        export_unity_csv(target_seq,OUTPUT_PATH)
+        # 3) Optional Bonus: 4-Stage Enhanced Post-Processing
+        enhanced_seq = create_enhanced_target(raw_seq, vis_seq=vis_seq, fps=fps)
+        np.save(os.path.join(enhanced_cls_dir, f"{base}_enhanced.npy"), enhanced_seq)
+        export_unity_csv(enhanced_seq, os.path.join(OUT_DIR, "enhanced_csv", f"{base}_enhanced.csv"))
 
-    print("\nDone processing all keypoint files.")
-
-    # IF you want to visualize the output
-    # vis = PoseViser(fps=60)
-    # raw = np.load(target_out_path)
-    # print(raw.shape)
-    # vis.play_sequence(raw)
+    print("\nDone processing all keypoint files (Baseline + Enhanced Bonus).")
 
 
 if __name__ == "__main__":
