@@ -1,23 +1,62 @@
+"""Step 3. Experiments: provided baseline ActionMLP vs. later changes, one change per experiment.
 
+    python scripts/p3_train_mlp.py --exp exp0          # one experiment
+    python scripts/p3_train_mlp.py --exp all           # every experiment in EXPERIMENTS
+
+Evaluation (identical for every experiment):
+  5-fold person-level cross-validation (folds from p2) x 3 seeds; training hyper-parameters of the provided
+  baseline (Adam 1e-3, batch 16, 30 epochs). Metrics are taken at the last epoch (no checkpoint picked on the
+  validation fold). Window-level = one prediction per 30-frame window; clip-level = window probabilities
+  averaged per clip (as p4 does).
+
+Outputs:
+  results/<exp>/metrics.json, predictions_clip.csv, confusion_matrix_window.png, confusion_matrix_clip.png,
+  learning_curve.png;  results/summary.md;  checkpoints/<exp>.pth (trained on all 36 clips)
+"""
+import argparse
+import csv
+import json
+import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.utils.data import TensorDataset, DataLoader
+from torch.utils.data import DataLoader, TensorDataset
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data" / "dataset"
+sys.path.insert(0, str(ROOT))
+
+from utils.pose_data import DATASET_DIR, make_features
+
+RESULTS_DIR = ROOT / "results"
 MODEL_DIR = ROOT / "checkpoints"
-MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
 BATCH_SIZE = 16
 EPOCHS = 30
 LEARNING_RATE = 0.001
+SEEDS = (0, 1, 2)
+FINAL_EXPERIMENT = "exp3"   # chosen from results/summary.md; copied to checkpoints/final_model.pth
+
+# One entry per experiment. Each one changes exactly one thing relative to the experiment it builds on.
+EXPERIMENTS = {
+    "exp0": dict(base=None, variant="raw", feature="xyz", model="mlp", flip=False,
+                 change="Provided baseline: raw keypoints (source frame rate), 30x99 input, ActionMLP"),
+    "exp1": dict(base="exp0", variant="r30", feature="xyz", model="mlp", flip=False,
+                 change="Resample every clip to 30 Hz on PTS, so each 30-frame window spans 1.0 s"),
+    "exp2": dict(base="exp1", variant="r30", feature="canon", model="mlp", flip=False,
+                 change="Body-frame coordinates: rotate about the vertical axis so the hip line is +x, scale by torso length"),
+    "exp3": dict(base="exp2", variant="r30", feature="canon", model="cnn", flip=False,
+                 change="Model: ActionMLP (flatten, ~0.4M params) -> 1D temporal CNN (shared filters over time, ~0.05M params)"),
+}
+
 
 # TODO (Optional):
 # Design a domain-specific model for your motion classification task.
 class ActionMLP(nn.Module):
+    """Provided baseline (unchanged except num_classes)."""
+
     def __init__(self, input_size=30 * 99, num_classes=2):
         super().__init__()
 
@@ -34,111 +73,267 @@ class ActionMLP(nn.Module):
         return self.network(x)
 
 
-def main():
-    torch.manual_seed(42)
+class TemporalCNN(nn.Module):
+    """1D convolution over time: the same filters slide along the 30 frames."""
 
-    device = torch.device(
-        "cuda" if torch.cuda.is_available() else "cpu"
-    )
-    print("Device:", device)
+    def __init__(self, in_channels, num_classes, hidden=64, kernel=5, dropout=0.3):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv1d(in_channels, hidden, kernel, padding=kernel // 2),
+            nn.BatchNorm1d(hidden),
+            nn.ReLU(),
+            nn.Conv1d(hidden, hidden, kernel, padding=kernel // 2),
+            nn.BatchNorm1d(hidden),
+            nn.ReLU(),
+            nn.AdaptiveAvgPool1d(1),
+        )
+        self.head = nn.Sequential(nn.Flatten(), nn.Dropout(dropout), nn.Linear(hidden, num_classes))
 
-    # Load dataset
-    X_train = np.load(DATA_DIR / "X_train.npy")
-    y_train = np.load(DATA_DIR / "y_train.npy")
-    X_val = np.load(DATA_DIR / "X_val.npy")
-    y_val = np.load(DATA_DIR / "y_val.npy")
+    def forward(self, x):                      # x: (N, L, D)
+        return self.head(self.features(x.transpose(1, 2)))
 
-    train_dataset = TensorDataset(
-        torch.tensor(X_train, dtype=torch.float32),
-        torch.tensor(y_train, dtype=torch.long)
-    )
-    val_dataset = TensorDataset(
-        torch.tensor(X_val, dtype=torch.float32),
-        torch.tensor(y_val, dtype=torch.long)
-    )
 
-    train_loader = DataLoader(
-        train_dataset, batch_size=BATCH_SIZE, shuffle=True
-    )
-    val_loader = DataLoader(
-        val_dataset, batch_size=BATCH_SIZE
-    )
+def build_model(cfg, seq_len, n_feat, num_classes):
+    if cfg["model"] == "mlp":
+        return ActionMLP(input_size=seq_len * n_feat, num_classes=num_classes)
+    if cfg["model"] == "cnn":
+        return TemporalCNN(n_feat, num_classes)
+    raise ValueError(cfg["model"])
 
-    # Create MLP model
-    model = ActionMLP(num_classes=3).to(device)
 
+# ---------------------------------------------------------------- training
+def train_one(cfg, X_tr, y_tr, X_va, y_va, seed, num_classes):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    model = build_model(cfg, X_tr.shape[1], X_tr.shape[2], num_classes)
     criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(
-        model.parameters(),
-        lr=LEARNING_RATE
-    )
-
-    best_val_acc = -1.0
-
-    for epoch in range(EPOCHS):
-
-        # Training
+    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    gen = torch.Generator().manual_seed(seed)
+    loader = DataLoader(TensorDataset(torch.from_numpy(X_tr), torch.from_numpy(y_tr)),
+                        batch_size=BATCH_SIZE, shuffle=True, generator=gen)
+    Xv, yv = torch.from_numpy(X_va), torch.from_numpy(y_va)
+    hist = {k: [] for k in ("train_loss", "train_acc", "val_loss", "val_acc")}
+    for _ in range(EPOCHS):
         model.train()
-        train_loss = 0.0
-        train_correct = 0
-
-        for X, y in train_loader:
-            X, y = X.to(device), y.to(device)
-
+        tl, tc = 0.0, 0
+        for X, y in loader:
             optimizer.zero_grad()
-
             logits = model(X)
             loss = criterion(logits, y)
-
             loss.backward()
             optimizer.step()
+            tl += loss.item() * len(y)
+            tc += (logits.argmax(1) == y).sum().item()
+        hist["train_loss"].append(tl / len(y_tr))
+        hist["train_acc"].append(tc / len(y_tr))
+        if len(y_va):
+            model.eval()
+            with torch.no_grad():
+                lv = model(Xv)
+                hist["val_loss"].append(criterion(lv, yv).item())
+                hist["val_acc"].append((lv.argmax(1) == yv).float().mean().item())
+    model.eval()
+    with torch.no_grad():
+        probs = torch.softmax(model(Xv), 1).numpy() if len(y_va) else None
+    return model, hist, probs
 
-            train_loss += loss.item() * len(y)
-            train_correct += (
-                logits.argmax(dim=1) == y
-            ).sum().item()
 
-        # Validation
-        model.eval()
-        val_loss = 0.0
-        val_correct = 0
+def load_experiment_data(cfg):
+    d = np.load(DATASET_DIR / f"windows_{cfg['variant']}.npz")
+    X = make_features(cfg["feature"], d["W"])
+    X_flip = make_features(cfg["feature"], d["W_flip"]) if cfg["flip"] else None
+    with open(DATASET_DIR / "videos.csv", encoding="utf-8") as f:
+        videos = list(csv.DictReader(f))
+    with open(DATASET_DIR / "labels.json", encoding="utf-8") as f:
+        labels = json.load(f)
+    return X, X_flip, d["y"], d["video"], videos, labels
 
-        with torch.no_grad():
-            for X, y in val_loader:
-                X, y = X.to(device), y.to(device)
 
-                logits = model(X)
-                loss = criterion(logits, y)
+def clip_probs(win_probs, video_idx, n_videos):
+    out = np.full((n_videos, win_probs.shape[1]), np.nan)
+    for v in range(n_videos):
+        m = video_idx == v
+        if m.any():
+            out[v] = win_probs[m].mean(0)
+    return out
 
-                val_loss += loss.item() * len(y)
-                val_correct += (
-                    logits.argmax(dim=1) == y
-                ).sum().item()
 
-        train_loss /= len(train_dataset)
-        val_loss /= len(val_dataset)
+# ---------------------------------------------------------------- evaluation
+def run_experiment(name):
+    from sklearn.metrics import accuracy_score, f1_score
 
-        train_acc = train_correct / len(train_dataset)
-        val_acc = val_correct / len(val_dataset)
+    cfg = EXPERIMENTS[name]
+    X, X_flip, y, vidx, videos, labels = load_experiment_data(cfg)
+    classes = sorted(labels, key=labels.get)
+    C, V = len(classes), len(videos)
+    fold_v = np.array([int(v["fold"]) for v in videos])
+    y_v = np.array([int(v["label"]) for v in videos])
+    fold_w = fold_v[vidx]
+    print(f"\n=== {name}: {cfg['change']}\n    input {X.shape}  flip-augment={cfg['flip']}")
 
-        print(
-            f"Epoch {epoch + 1:02d}/{EPOCHS} | "
-            f"Train Loss: {train_loss:.4f} | "
-            f"Train Acc: {train_acc:.3f} | "
-            f"Val Loss: {val_loss:.4f} | "
-            f"Val Acc: {val_acc:.3f}"
-        )
+    per_seed, oof_all, curves = [], [], []
+    for seed in SEEDS:
+        oof = np.zeros((len(y), C))
+        train_acc = []
+        for k in sorted(set(fold_v)):
+            tr, va = fold_w != k, fold_w == k
+            X_tr, y_tr = X[tr], y[tr]
+            if cfg["flip"]:
+                X_tr, y_tr = np.concatenate([X_tr, X_flip[tr]]), np.concatenate([y_tr, y_tr])
+            _, hist, probs = train_one(cfg, X_tr, y_tr, X[va], y[va], seed, C)
+            oof[va] = probs
+            train_acc.append(hist["train_acc"][-1])
+            curves.append(hist)
+        cp = clip_probs(oof, vidx, V)
+        ok = ~np.isnan(cp[:, 0])
+        per_seed.append({
+            "window_acc": accuracy_score(y, oof.argmax(1)),
+            "window_macro_f1": f1_score(y, oof.argmax(1), average="macro"),
+            "clip_acc": accuracy_score(y_v[ok], cp[ok].argmax(1)),
+            "clip_macro_f1": f1_score(y_v[ok], cp[ok].argmax(1), average="macro"),
+            "train_acc": float(np.mean(train_acc)),
+            "per_class_f1": f1_score(y, oof.argmax(1), average=None, labels=range(C)).tolist(),
+        })
+        oof_all.append(oof)
+        print(f"    seed {seed}: window acc {per_seed[-1]['window_acc']:.3f}  macro-F1 {per_seed[-1]['window_macro_f1']:.3f}"
+              f" | clip acc {per_seed[-1]['clip_acc']:.3f} | train acc {per_seed[-1]['train_acc']:.3f}")
 
-        if val_acc > best_val_acc:
-            best_val_acc = val_acc
+    def ms(key):
+        a = np.array([s[key] for s in per_seed])
+        return {"mean": float(a.mean()), "std": float(a.std())}
 
-            torch.save(
-                model.state_dict(),
-                MODEL_DIR / "best_mlp.pth"
-            )
+    summary = {k: ms(k) for k in ("window_acc", "window_macro_f1", "clip_acc", "clip_macro_f1", "train_acc")}
+    summary["gap_train_minus_val"] = summary["train_acc"]["mean"] - summary["window_acc"]["mean"]
+    summary["per_class_f1"] = dict(zip(classes, np.mean([s["per_class_f1"] for s in per_seed], 0).round(4).tolist()))
 
-    print("\nTraining completed.")
-    print(f"Best validation accuracy: {best_val_acc:.3f}")
+    # seed-averaged out-of-fold probabilities -> confusion matrices and per-clip table
+    oof_mean = np.mean(oof_all, 0)
+    cp = clip_probs(oof_mean, vidx, V)
+    out_dir = RESULTS_DIR / name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cm_w = save_confusion(y, oof_mean.argmax(1), classes, out_dir / "confusion_matrix_window.png",
+                          f"{name} window-level (out-of-fold, {len(y)} windows)")
+    ok = ~np.isnan(cp[:, 0])
+    cm_c = save_confusion(y_v[ok], cp[ok].argmax(1), classes, out_dir / "confusion_matrix_clip.png",
+                          f"{name} clip-level (out-of-fold, {ok.sum()} clips)")
+    save_curves(curves, out_dir / "learning_curve.png", name)
+
+    win_correct = (oof_mean.argmax(1) == y)
+    with open(out_dir / "predictions_clip.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["stem", "class", "source", "view", "fps", "group_id", "fold", "n_windows",
+                    "window_acc", "pred", "correct"] + [f"p_{c}" for c in classes])
+        for i, v in enumerate(videos):
+            m = vidx == i
+            pred = classes[int(np.argmax(cp[i]))] if ok[i] else ""
+            w.writerow([v["stem"], v["class"], v["source"], v["view"], v["fps"], v["group_id"], v["fold"],
+                        int(m.sum()), round(float(win_correct[m].mean()), 3) if m.any() else "",
+                        pred, int(pred == v["class"])] + [round(float(p), 3) for p in cp[i]])
+
+    # diagnostics: where does it fail?
+    def group_acc(key):
+        res = {}
+        for val in sorted(set(v[key] for v in videos)):
+            m = np.array([v[key] == val for v in videos]) & ok
+            res[val] = {"clips": int(m.sum()), "clip_acc": round(float((cp[m].argmax(1) == y_v[m]).mean()), 3)}
+        return res
+
+    diag = {"clip_acc_by_source": group_acc("source"), "clip_acc_by_view": group_acc("view"),
+            "confusion_window": cm_w.tolist(), "confusion_clip": cm_c.tolist(), "classes": classes}
+    off = cm_w.copy()
+    np.fill_diagonal(off, 0)
+    i, j = np.unravel_index(off.argmax(), off.shape)
+    diag["most_confused_window"] = f"{classes[i]} -> {classes[j]} ({off[i, j]} windows)"
+
+    # final model on all clips for the demo (p4)
+    X_all, y_all = X, y
+    if cfg["flip"]:
+        X_all, y_all = np.concatenate([X, X_flip]), np.concatenate([y, y])
+    model, _, _ = train_one(cfg, X_all, y_all, X[:0], y[:0], SEEDS[0], C)
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    torch.save({"state_dict": model.state_dict(), "config": cfg, "labels": labels,
+                "seq_len": int(X.shape[1]), "n_feat": int(X.shape[2])}, MODEL_DIR / f"{name}.pth")
+    if name == FINAL_EXPERIMENT:
+        shutil.copy(MODEL_DIR / f"{name}.pth", MODEL_DIR / "final_model.pth")
+
+    result = {"experiment": name, "config": cfg, "n_windows": int(len(y)), "n_clips": int(ok.sum()),
+              "input_shape": list(X.shape[1:]), "metrics": summary, "per_seed": per_seed, "diagnostics": diag}
+    with open(out_dir / "metrics.json", "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2, ensure_ascii=False)
+    print(f"  -> window macro-F1 {summary['window_macro_f1']['mean']:.3f}±{summary['window_macro_f1']['std']:.3f}"
+          f" | clip acc {summary['clip_acc']['mean']:.3f} | train acc {summary['train_acc']['mean']:.3f}"
+          f" | most confused: {diag['most_confused_window']}")
+    print(f"     by source: {diag['clip_acc_by_source']}")
+    print(f"     by view:   {diag['clip_acc_by_view']}")
+    return result
+
+
+def save_confusion(y_true, y_pred, classes, path, title):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
+
+    cm = confusion_matrix(y_true, y_pred, labels=range(len(classes)))
+    fig, ax = plt.subplots(figsize=(4.8, 4.2))
+    ConfusionMatrixDisplay(cm, display_labels=classes).plot(ax=ax, cmap="Blues", colorbar=False)
+    ax.set_title(title, fontsize=9)
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("True")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return cm
+
+
+def save_curves(curves, path, name):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    ep = np.arange(1, EPOCHS + 1)
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
+    for ax, key in zip(axes, ("loss", "acc")):
+        for split, color in (("train", "#2a6fdb"), ("val", "#e07b39")):
+            a = np.array([h[f"{split}_{key}"] for h in curves])
+            ax.plot(ep, a.mean(0), color=color, label=split)
+            ax.fill_between(ep, a.mean(0) - a.std(0), a.mean(0) + a.std(0), color=color, alpha=0.15)
+        ax.set_xlabel("epoch")
+        ax.set_title(f"{name} {key} (mean ± std over folds × seeds)", fontsize=9)
+        ax.grid(alpha=0.3)
+        ax.legend()
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def write_summary():
+    rows = []
+    for name in EXPERIMENTS:
+        p = RESULTS_DIR / name / "metrics.json"
+        if p.exists():
+            rows.append(json.load(open(p, encoding="utf-8")))
+    lines = ["| Exp | Change | Input | Window acc | Window macro-F1 | Clip acc | Train acc | Train−Val gap |",
+             "|---|---|---|---:|---:|---:|---:|---:|"]
+    for r in rows:
+        m = r["metrics"]
+        f = lambda k: f"{m[k]['mean']:.3f} ± {m[k]['std']:.3f}"
+        lines.append(f"| {r['experiment']} | {r['config']['change']} | {tuple(r['input_shape'])} | {f('window_acc')} | "
+                     f"{f('window_macro_f1')} | {f('clip_acc')} | {m['train_acc']['mean']:.3f} | "
+                     f"{m['gap_train_minus_val']:.3f} |")
+    (RESULTS_DIR / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n" + "\n".join(lines))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exp", default="all", help="experiment name, comma list, or 'all'")
+    args = ap.parse_args()
+    torch.set_num_threads(4)
+    names = list(EXPERIMENTS) if args.exp == "all" else args.exp.split(",")
+    for n in names:
+        run_experiment(n)
+    write_summary()
 
 
 if __name__ == "__main__":

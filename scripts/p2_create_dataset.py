@@ -1,169 +1,81 @@
+"""Step 2-2. Leakage-free split and 30-frame windows.
 
-from pathlib import Path
+Split: every clip of one person (manifest `group_id`) goes to the same fold, so the same person never
+appears in both training and validation. 5 folds, stratified by class (StratifiedGroupKFold, seed 42).
+All experiments in p3 use these identical folds.
+
+Outputs in data/dataset/:
+  labels.json                class -> id (folder names sorted: Hand-Wave=0, Pick-Up=1, Sit-to-Stand=2)
+  videos.csv                 one row per clip: id, stem, class, label, group_id, source, view, fps, fold
+  windows_<variant>.npz      W (N,30,33,3) coordinates, W_flip (mirrored copy, used for training folds only),
+                             y (N,), video (N,) index into videos.csv
+"""
+import csv
 import json
-import pandas as pd
+import sys
+from pathlib import Path
+
 import numpy as np
+from sklearn.model_selection import StratifiedGroupKFold
 
 ROOT = Path(__file__).resolve().parent.parent
-INPUT_DIR = ROOT / "data" / "raw_keypoints"
-OUTPUT_DIR = ROOT / "data" / "dataset"
+sys.path.insert(0, str(ROOT))
 
-SEQ_LENGTH = 30
-STRIDE = 15
-VAL_RATIO = 0.2
-SEED = 42
+from utils.pose_data import (DATASET_DIR, PROCESSED_DIR, SEQ_LENGTH, STRIDE, class_names,
+                             load_manifest, mirror, window_starts)
 
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-def load_raw_keypoints(path):
-    if path.suffix == ".npy":
-        # Processed keypoints: (T, 33, 3)
-        motion = np.load(path)
-
-        if motion.ndim == 3 and motion.shape[1:] == (33, 3):
-            return motion
-
-        raise ValueError(f"Invalid processed data shape: {motion.shape}")
-
-    elif path.suffix == ".npz":
-        # Raw keypoints: (T * 33, 6)
-        data = np.load(path, allow_pickle=True)["data"]
-
-        df = pd.DataFrame(
-            data,
-            columns=["frame", "landmark", "x", "y", "z", "visibility"]
-        )
-
-        pts_seq = []
-
-        for _, group in df.groupby("frame"):
-            group = group.sort_values("landmark")
-            pts = group[["x", "y", "z"]].values
-            pts_seq.append(pts)
-
-        return np.array(pts_seq)
-
-def create_sequences(motion):
-    """
-    motion: (T, 33, 3)
-    return: (N, SEQ_LENGTH, 99)
-    """
-    if motion.ndim != 3 or motion.shape[1:] != (33, 3):
-        raise ValueError(f"Invalid motion shape: {motion.shape}")
-
-    if not np.isfinite(motion).all():
-        raise ValueError("Motion contains NaN or Inf")
-
-    sequences = []
-
-    for start in range(0, len(motion) - SEQ_LENGTH + 1, STRIDE):
-        clip = motion[start:start + SEQ_LENGTH]
-        sequences.append(clip.reshape(SEQ_LENGTH, 99))
-
-    return sequences
+VARIANTS = ("raw", "r30", "r30_post")
+N_FOLDS = 5
+SPLIT_SEED = 42
 
 
-def split_video_paths(paths, rng):
-    """
-    Split by video, not by individual sequence.
-    """
-    paths = list(paths)
-    rng.shuffle(paths)
-
-    if len(paths) < 2:
-        raise ValueError(
-            "Each class needs at least two videos "
-            "for train/validation splitting."
-        )
-
-    n_val = max(1, round(len(paths) * VAL_RATIO))
-    n_val = min(n_val, len(paths) - 1)
-
-    return paths[n_val:], paths[:n_val]
-
-
-def build_dataset():
-    rng = np.random.default_rng(SEED)
-
-    class_dirs = sorted(
-        p for p in INPUT_DIR.iterdir() if p.is_dir()
-    )
-
-    if not class_dirs:
-        raise RuntimeError(f"No class folders found: {INPUT_DIR}")
-
-    labels = {
-        class_dir.name: i
-        for i, class_dir in enumerate(class_dirs)
-    }
-
-    X_train, y_train = [], []
-    X_val, y_val = [], []
-
-    for class_dir in class_dirs:
-        label = labels[class_dir.name]
-        # paths = sorted(class_dir.glob("*.npy"))
-        paths = sorted(list(class_dir.glob("*.npz")) +
-    list(class_dir.glob("*.npy")))
-
-        train_paths, val_paths = split_video_paths(paths, rng)
-
-        print(f"\nClass: {class_dir.name}")
-        print(f"  Train videos: {len(train_paths)}")
-        print(f"  Val videos:   {len(val_paths)}")
-
-        for split, selected_paths in [
-            ("train", train_paths),
-            ("val", val_paths),
-        ]:
-            for path in selected_paths:
-                motion = load_raw_keypoints(path)
-                
-                # TODO (Optional):
-                # 1. Design custom input features from motion data
-                #    (e.g., joint angles, distances, or velocities).
-                #
-                # 2. Generate labels directly from motion data
-                #    instead of using folder names.
-                
-                sequences = create_sequences(motion)
-
-                if not sequences:
-                    print(f"  Skipped (too short): {path.name}")
-                    continue
-
-                if split == "train":
-                    X_train.extend(sequences)
-                    y_train.extend([label] * len(sequences))
-                else:
-                    X_val.extend(sequences)
-                    y_val.extend([label] * len(sequences))
-
-    if not X_train or not X_val:
-        raise RuntimeError(
-            "No valid training or validation sequences were created."
-        )
-
-    X_train = np.asarray(X_train, dtype=np.float32)
-    X_val = np.asarray(X_val, dtype=np.float32)
-    y_train = np.asarray(y_train, dtype=np.int64)
-    y_val = np.asarray(y_val, dtype=np.int64)
-
-    np.save(OUTPUT_DIR / "X_train.npy", X_train)
-    np.save(OUTPUT_DIR / "y_train.npy", y_train)
-    np.save(OUTPUT_DIR / "X_val.npy", X_val)
-    np.save(OUTPUT_DIR / "y_val.npy", y_val)
-
-    with open(OUTPUT_DIR / "labels.json", "w", encoding="utf-8") as f:
+def main():
+    DATASET_DIR.mkdir(parents=True, exist_ok=True)
+    classes = class_names()
+    labels = {c: i for i, c in enumerate(classes)}
+    with open(DATASET_DIR / "labels.json", "w", encoding="utf-8") as f:
         json.dump(labels, f, indent=2, ensure_ascii=False)
 
-    print("\nDataset created successfully!")
-    print("X_train:", X_train.shape)
-    print("y_train:", y_train.shape)
-    print("X_val:  ", X_val.shape)
-    print("y_val:  ", y_val.shape)
-    print("Labels: ", labels)
+    rows = sorted(load_manifest(), key=lambda r: (labels[r["class"]], r["filename"]))
+    y_vid = np.array([labels[r["class"]] for r in rows])
+    groups = np.array([r["group_id"] for r in rows])
+    fold = np.full(len(rows), -1)
+    sgkf = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=SPLIT_SEED)
+    for k, (_, val_idx) in enumerate(sgkf.split(np.zeros(len(rows)), y_vid, groups)):
+        fold[val_idx] = k
+
+    with open(DATASET_DIR / "videos.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "stem", "class", "label", "group_id", "source", "view", "fps", "fold"])
+        for i, r in enumerate(rows):
+            w.writerow([i, Path(r["filename"]).stem, r["class"], labels[r["class"]], r["group_id"],
+                        r["source_platform"], r["view_angle"], r["fps"], fold[i]])
+
+    print("Labels:", labels)
+    for k in range(N_FOLDS):
+        m = fold == k
+        print(f"  fold {k}: {m.sum():2d} clips  per class {np.bincount(y_vid[m], minlength=len(classes)).tolist()}"
+              f"  groups {sorted(set(groups[m]))}")
+
+    for v in VARIANTS:
+        W, y, vid = [], [], []
+        for i, r in enumerate(rows):
+            seq = np.load(PROCESSED_DIR / v / r["class"] / f"{Path(r['filename']).stem}.npy")
+            starts = window_starts(len(seq))
+            if not starts:
+                print(f"  [{v}] skipped (shorter than {SEQ_LENGTH} frames): {r['filename']}")
+                continue
+            for s in starts:
+                W.append(seq[s:s + SEQ_LENGTH])
+                y.append(labels[r["class"]])
+                vid.append(i)
+        W = np.asarray(W, dtype=np.float32)
+        np.savez_compressed(DATASET_DIR / f"windows_{v}.npz", W=W, W_flip=mirror(W).astype(np.float32),
+                            y=np.asarray(y, dtype=np.int64), video=np.asarray(vid, dtype=np.int64))
+        print(f"  windows_{v}.npz: {W.shape}  per class {np.bincount(y, minlength=len(classes)).tolist()}")
+
+    print(f"\nwindow = {SEQ_LENGTH} frames, stride = {STRIDE}. Saved to {DATASET_DIR}")
 
 
 if __name__ == "__main__":
-    build_dataset()
+    main()

@@ -21,3 +21,6 @@ __pycache__/
 
 # Preview / contact-sheet images contain frames (faces) from source videos — keep local only
 outputs/
+
+# Window arrays are rebuilt by p2 (labels.json and videos.csv with the folds are kept)
+data/dataset/*.npz

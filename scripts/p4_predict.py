@@ -1,174 +1,85 @@
+"""Predict the action of one keypoint file with a trained checkpoint, then show it in Viser.
 
-from pathlib import Path
+    python scripts/p4_predict.py --input data/test_keypoints/Pick-Up/<file>.npz
+    python scripts/p4_predict.py --input <file>.npz --ckpt checkpoints/exp0.pth --no-viser
+
+The checkpoint stores its experiment config, so the input goes through the same pre-processing
+(raw / 30 Hz resampling) and features as in training. Window probabilities are averaged over the clip.
+"""
+import argparse
 import sys
-import json
+from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import torch
-import os
 
 ROOT = Path(__file__).resolve().parent.parent
-
-# 프로젝트 루트와 scripts 폴더 등록
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from utils.viser_test import PoseViser
-from importlib import import_module
 
-# Import the same model used during training
-ActionMLP = import_module("p3_train_mlp").ActionMLP
+from p3_train_mlp import build_model
+from utils.motion_postproc import create_enhanced_target
+from utils.pose_data import SEQ_LENGTH, TARGET_HZ, load_keypoints, make_features, resample_uniform, window_starts
 
-MODEL_PATH = ROOT / "checkpoints" / "best_mlp.pth"
-LABEL_PATH = ROOT / "data" / "dataset" / "labels.json"
-
-# Change this to the keypoint file you want to test
-INPUT_PATH = ROOT / "data" / "test_keypoints" / "forehand" / "Fonseca_side_view_practice_session.npz"
-
-SEQ_LENGTH = 30
-STRIDE = 15
+DEFAULT_CKPT = ROOT / "checkpoints" / "final_model.pth"
 
 
-def load_raw_keypoints(path):
-    if path.suffix == ".npy":
-        # Processed keypoints: (T, 33, 3)
-        motion = np.load(path)
-
-        if motion.ndim == 3 and motion.shape[1:] == (33, 3):
-            return motion
-
-        raise ValueError(f"Invalid processed data shape: {motion.shape}")
-
-    elif path.suffix == ".npz":
-        # Raw keypoints: (T * 33, 6)
-        data = np.load(path, allow_pickle=True)["data"]
-
-        df = pd.DataFrame(
-            data,
-            columns=["frame", "landmark", "x", "y", "z", "visibility"]
-        )
-
-        pts_seq = []
-
-        for _, group in df.groupby("frame"):
-            group = group.sort_values("landmark")
-            pts = group[["x", "y", "z"]].values
-            pts_seq.append(pts)
-
-        return np.array(pts_seq)
+def preprocess(npz_path, variant):
+    pts, vis, t_sec, fps = load_keypoints(npz_path)
+    if variant == "raw":
+        return pts, fps
+    seq, vis30 = resample_uniform(pts, vis, t_sec, hz=TARGET_HZ)
+    if variant == "r30_post":
+        seq = create_enhanced_target(seq, vis_seq=vis30, fps=TARGET_HZ)
+    return seq, TARGET_HZ
 
 
-
-def create_sequences(motion):
-    """Convert (T, 33, 3) to (N, 30, 99)."""
-
-    sequences = []
-
-    for start in range(0, len(motion) - SEQ_LENGTH + 1, STRIDE):
-        clip = motion[start:start + SEQ_LENGTH]
-        sequences.append(clip.reshape(SEQ_LENGTH, 99))
-
-    if not sequences:
-        raise ValueError("Video is shorter than 30 detected frames.")
-
-    return np.asarray(sequences, dtype=np.float32)
-
-def export_unity_csv(motion, output_path):
-    """
-    motion: (T, 33, 3)
-    output: Unity-compatible CSV
-    """
-    rows = []
-
-    T, n_bones, _ = motion.shape
-
-    for t in range(T):
-        for b in range(n_bones):
-            x, y, z = motion[t, b]
-            rows.append([t, b, x, y, z, 1.0])
-
-    df = pd.DataFrame(
-        rows,
-        columns=[
-            "frame", "landmark",
-            "x", "y", "z", "visibility"
-        ]
-    )
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(output_path, index=False)
-
-    print(f"Unity CSV saved: {output_path}")
-
-def main():
-    device = torch.device(
-        "cuda" if torch.cuda.is_available() else "cpu"
-    )
-
-    # Load class labels
-    with open(LABEL_PATH, "r", encoding="utf-8") as f:
-        labels = json.load(f)
-
-    id_to_label = {v: k for k, v in labels.items()}
-
-    # Load trained model
-    model = ActionMLP(num_classes=len(labels)).to(device)
-    model.load_state_dict(
-        torch.load(MODEL_PATH, map_location=device, weights_only=True)
-    )
+def predict(npz_path, ckpt_path):
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    cfg, labels = ckpt["config"], ckpt["labels"]
+    classes = sorted(labels, key=labels.get)
+    model = build_model(cfg, ckpt["seq_len"], ckpt["n_feat"], len(classes))
+    model.load_state_dict(ckpt["state_dict"])
     model.eval()
 
-    # Load and prepare input
-    motion = load_raw_keypoints(INPUT_PATH)
-    sequences = create_sequences(motion)
-
-    X = torch.from_numpy(sequences).to(device)
-
-    # Predict
+    motion, fps = preprocess(npz_path, cfg["variant"])
+    starts = window_starts(len(motion))
+    if not starts:
+        raise ValueError(f"Clip is shorter than {SEQ_LENGTH} frames after pre-processing.")
+    windows = np.stack([motion[s:s + SEQ_LENGTH] for s in starts])
+    X = torch.from_numpy(make_features(cfg["feature"], windows))
     with torch.no_grad():
-        logits = model(X)
-        probabilities = torch.softmax(logits, dim=1)
-
-    # Average probabilities across all windows
-    avg_probabilities = probabilities.mean(dim=0)
-
-    predicted_id = avg_probabilities.argmax().item()
-    predicted_label = id_to_label[predicted_id]
-
-    print(f"\nInput: {INPUT_PATH.name}")
-    print(f"Frames: {len(motion)}")
-    print(f"Sequences: {len(sequences)}")
-
-    print("\nPrediction probabilities:")
-    for i, probability in enumerate(avg_probabilities):
-        print(f"  {id_to_label[i]}: {probability.item():.4f}")
-
-    print(f"\nPredicted action: {predicted_label}")
+        probs = torch.softmax(model(X), 1).numpy()
+    return motion, fps, starts, probs, classes
 
 
-    # Export keypoints for Unity
-    OUTPUT_PATH = (
-        ROOT / "data" / "output" /
-        f"{INPUT_PATH.stem}_{predicted_label}.csv"
-    )
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input", required=True, help="keypoint .npz from p1_create_raw_keypoints.py")
+    ap.add_argument("--ckpt", default=str(DEFAULT_CKPT))
+    ap.add_argument("--no-viser", action="store_true", help="print predictions only")
+    args = ap.parse_args()
 
-    export_unity_csv(motion, OUTPUT_PATH)
+    motion, fps, starts, probs, classes = predict(Path(args.input), Path(args.ckpt))
+    avg = probs.mean(0)
+    pred = classes[int(avg.argmax())]
 
-    vis = PoseViser(fps=30)
+    print(f"\nInput: {Path(args.input).name}  ({len(motion)} frames at {fps:.1f} Hz, {len(starts)} windows)")
+    print(f"Checkpoint: {Path(args.ckpt).name}")
+    print("\nPer window (start time s: predicted, confidence):")
+    for s, p in zip(starts, probs):
+        print(f"  {s / fps:6.2f}s  {classes[int(p.argmax())]:13s} {p.max():.2f}")
+    print("\nClip probabilities:")
+    for c, p in zip(classes, avg):
+        print(f"  {c:13s} {p:.4f}")
+    print(f"\nPredicted action: {pred}")
 
-    vis.server.gui.add_text(
-        "Predicted Action",
-        initial_value=predicted_label,
-        disabled=True
-    )
-
-    vis.server.gui.add_number(
-        "Confidence",
-        initial_value=float(avg_probabilities[predicted_id].item()),
-        disabled=True
-    )
-
-    vis.play_sequence(motion)
+    if not args.no_viser:
+        from utils.viser_test import PoseViser
+        vis = PoseViser(fps=int(round(fps)))
+        vis.server.gui.add_text("Predicted Action", initial_value=pred, disabled=True)
+        vis.server.gui.add_number("Confidence", initial_value=float(avg.max()), disabled=True)
+        vis.play_sequence(motion)
 
 
 if __name__ == "__main__":

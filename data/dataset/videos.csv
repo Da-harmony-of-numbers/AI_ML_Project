@@ -1,0 +1,37 @@
+id,stem,class,label,group_id,source,view,fps,fold
+0,handwave_01_yt_tg6DkqMkNio,Hand-Wave,0,YT_KPOPIT,YouTube Shorts,front_0,59.94,1
+1,handwave_02_utd_s1,Hand-Wave,0,UTD_s1,UTD-MHAD,front_0,15.0,0
+2,handwave_03_utd_s2,Hand-Wave,0,UTD_s2,UTD-MHAD,front_0,15.0,1
+3,handwave_04_utd_s3,Hand-Wave,0,UTD_s3,UTD-MHAD,front_0,15.0,0
+4,handwave_05_utd_s4,Hand-Wave,0,UTD_s4,UTD-MHAD,front_0,15.0,2
+5,handwave_06_utd_s5,Hand-Wave,0,UTD_s5,UTD-MHAD,front_0,15.0,3
+6,handwave_07_utd_s6,Hand-Wave,0,UTD_s6,UTD-MHAD,front_0,15.0,4
+7,handwave_08_utd_s7,Hand-Wave,0,UTD_s7,UTD-MHAD,front_0,15.0,0
+8,handwave_09_weiz_daria,Hand-Wave,0,WEIZ_daria,Weizmann Action DB,front_0,25.0,0
+9,handwave_10_weiz_ira,Hand-Wave,0,WEIZ_ira,Weizmann Action DB,front_0,25.0,1
+10,handwave_11_weiz_moshe,Hand-Wave,0,WEIZ_moshe,Weizmann Action DB,front_0,25.0,2
+11,handwave_12_weiz_shahar,Hand-Wave,0,WEIZ_shahar,Weizmann Action DB,front_0,25.0,0
+12,pickup_01_yt_N2fS83qF4lA,Pick-Up,1,YT_SCUHS,YouTube Shorts,side_90,30.0,4
+13,pickup_02_yt_4rc1aya3yW0,Pick-Up,1,YT_JavierCarlin,YouTube Shorts,side_90,29.97,3
+14,pickup_03_yt_gkMW-hLJzhA,Pick-Up,1,YT_ElaineSwann,YouTube,oblique_30,30.0,4
+15,pickup_04_weiz_eli,Pick-Up,1,WEIZ_eli,Weizmann Action DB,side_90,25.0,1
+16,pickup_05_weiz_ido,Pick-Up,1,WEIZ_ido,Weizmann Action DB,side_90,25.0,3
+17,pickup_06_weiz_ira,Pick-Up,1,WEIZ_ira,Weizmann Action DB,side_90,25.0,1
+18,pickup_07_weiz_lena,Pick-Up,1,WEIZ_lena,Weizmann Action DB,side_90,25.0,2
+19,pickup_08_weiz_lyova,Pick-Up,1,WEIZ_lyova,Weizmann Action DB,side_90,25.0,1
+20,pickup_09_weiz_moshe,Pick-Up,1,WEIZ_moshe,Weizmann Action DB,side_90,25.0,2
+21,pickup_10_utd_s1,Pick-Up,1,UTD_s1,UTD-MHAD,front_0,15.0,0
+22,pickup_11_utd_s6,Pick-Up,1,UTD_s6,UTD-MHAD,front_0,15.0,4
+23,pickup_12_utd_s8,Pick-Up,1,UTD_s8,UTD-MHAD,front_0,15.0,4
+24,sittostand_01_yt_t9VcbcNEW4E,Sit-to-Stand,2,YT_OneStepPT,YouTube Shorts,side_90,30.0,4
+25,sittostand_02_yt_aB1LniT-Ns0,Sit-to-Stand,2,YT_GangseoHealth,YouTube,front_0,30.0,0
+26,sittostand_03_yt_9FwV5CKn9-Y,Sit-to-Stand,2,YT_BanffSportMed,YouTube,side_90,30.0,2
+27,sittostand_04_yt_HhD9BwZ_75U,Sit-to-Stand,2,YT_PersonalizedOrtho,YouTube Shorts,oblique_45,25.0,2
+28,sittostand_05_utd_s1,Sit-to-Stand,2,UTD_s1,UTD-MHAD,front_0,15.0,0
+29,sittostand_06_utd_s2,Sit-to-Stand,2,UTD_s2,UTD-MHAD,front_0,15.0,1
+30,sittostand_07_utd_s3,Sit-to-Stand,2,UTD_s3,UTD-MHAD,front_0,15.0,0
+31,sittostand_08_utd_s4,Sit-to-Stand,2,UTD_s4,UTD-MHAD,front_0,15.0,2
+32,sittostand_09_utd_s5,Sit-to-Stand,2,UTD_s5,UTD-MHAD,front_0,15.0,3
+33,sittostand_10_utd_s6,Sit-to-Stand,2,UTD_s6,UTD-MHAD,front_0,15.0,4
+34,sittostand_11_utd_s7,Sit-to-Stand,2,UTD_s7,UTD-MHAD,front_0,15.0,0
+35,sittostand_12_utd_s8,Sit-to-Stand,2,UTD_s8,UTD-MHAD,front_0,15.0,4

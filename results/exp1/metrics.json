@@ -1,0 +1,161 @@
+{
+  "experiment": "exp1",
+  "config": {
+    "base": "exp0",
+    "variant": "r30",
+    "feature": "xyz",
+    "model": "mlp",
+    "flip": false,
+    "change": "Resample every clip to 30 Hz on PTS, so each 30-frame window spans 1.0 s"
+  },
+  "n_windows": 229,
+  "n_clips": 36,
+  "input_shape": [
+    30,
+    99
+  ],
+  "metrics": {
+    "window_acc": {
+      "mean": 0.6724890829694323,
+      "std": 0.012351210151730116
+    },
+    "window_macro_f1": {
+      "mean": 0.6719891269572001,
+      "std": 0.012293219504212942
+    },
+    "clip_acc": {
+      "mean": 0.7777777777777777,
+      "std": 0.022680460581325734
+    },
+    "clip_macro_f1": {
+      "mean": 0.7720399764844209,
+      "std": 0.02459949879019454
+    },
+    "train_acc": {
+      "mean": 0.9952466669728001,
+      "std": 0.002278434355777731
+    },
+    "gap_train_minus_val": 0.32275758400336774,
+    "per_class_f1": {
+      "Hand-Wave": 0.9209,
+      "Pick-Up": 0.4718,
+      "Sit-to-Stand": 0.6232
+    }
+  },
+  "per_seed": [
+    {
+      "window_acc": 0.6550218340611353,
+      "window_macro_f1": 0.6546122539471392,
+      "clip_acc": 0.75,
+      "clip_macro_f1": 0.7422222222222222,
+      "train_acc": 0.9956489262371615,
+      "per_class_f1": [
+        0.9142857142857143,
+        0.45161290322580644,
+        0.5979381443298969
+      ]
+    },
+    {
+      "window_acc": 0.6812227074235808,
+      "window_macro_f1": 0.6811445559271646,
+      "clip_acc": 0.7777777777777778,
+      "clip_macro_f1": 0.7714285714285715,
+      "train_acc": 0.9922768670309654,
+      "per_class_f1": [
+        0.927536231884058,
+        0.48,
+        0.6358974358974359
+      ]
+    },
+    {
+      "window_acc": 0.6812227074235808,
+      "window_macro_f1": 0.6802105709972964,
+      "clip_acc": 0.8055555555555556,
+      "clip_macro_f1": 0.8024691358024691,
+      "train_acc": 0.9978142076502732,
+      "per_class_f1": [
+        0.920863309352518,
+        0.4838709677419355,
+        0.6358974358974359
+      ]
+    }
+  ],
+  "diagnostics": {
+    "clip_acc_by_source": {
+      "UTD-MHAD": {
+        "clips": 18,
+        "clip_acc": 0.889
+      },
+      "Weizmann Action DB": {
+        "clips": 10,
+        "clip_acc": 0.9
+      },
+      "YouTube": {
+        "clips": 3,
+        "clip_acc": 0.333
+      },
+      "YouTube Shorts": {
+        "clips": 5,
+        "clip_acc": 0.4
+      }
+    },
+    "clip_acc_by_view": {
+      "front_0": {
+        "clips": 24,
+        "clip_acc": 0.917
+      },
+      "oblique_30": {
+        "clips": 1,
+        "clip_acc": 0.0
+      },
+      "oblique_45": {
+        "clips": 1,
+        "clip_acc": 1.0
+      },
+      "side_90": {
+        "clips": 10,
+        "clip_acc": 0.5
+      }
+    },
+    "confusion_window": [
+      [
+        64,
+        0,
+        2
+      ],
+      [
+        1,
+        30,
+        40
+      ],
+      [
+        7,
+        23,
+        62
+      ]
+    ],
+    "confusion_clip": [
+      [
+        12,
+        0,
+        0
+      ],
+      [
+        0,
+        6,
+        6
+      ],
+      [
+        0,
+        2,
+        10
+      ]
+    ],
+    "classes": [
+      "Hand-Wave",
+      "Pick-Up",
+      "Sit-to-Stand"
+    ],
+    "most_confused_window": "Pick-Up -> Sit-to-Stand (40 windows)"
+  }
+}

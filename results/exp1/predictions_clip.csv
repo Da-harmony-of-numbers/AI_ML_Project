@@ -1,0 +1,37 @@
+stem,class,source,view,fps,group_id,fold,n_windows,window_acc,pred,correct,p_Hand-Wave,p_Pick-Up,p_Sit-to-Stand
+handwave_01_yt_tg6DkqMkNio,Hand-Wave,YouTube Shorts,front_0,59.94,YT_KPOPIT,1,10,0.9,Hand-Wave,1,0.924,0.003,0.073
+handwave_02_utd_s1,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s1,0,5,1.0,Hand-Wave,1,1.0,0.0,0.0
+handwave_03_utd_s2,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s2,1,5,1.0,Hand-Wave,1,0.993,0.0,0.006
+handwave_04_utd_s3,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s3,0,5,1.0,Hand-Wave,1,0.996,0.001,0.003
+handwave_05_utd_s4,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s4,2,5,1.0,Hand-Wave,1,0.998,0.002,0.001
+handwave_06_utd_s5,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s5,3,7,1.0,Hand-Wave,1,0.965,0.004,0.031
+handwave_07_utd_s6,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s6,4,7,0.857,Hand-Wave,1,0.873,0.006,0.122
+handwave_08_utd_s7,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s7,0,4,1.0,Hand-Wave,1,0.977,0.018,0.005
+handwave_09_weiz_daria,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_daria,0,5,1.0,Hand-Wave,1,0.998,0.001,0.001
+handwave_10_weiz_ira,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_ira,1,7,1.0,Hand-Wave,1,0.99,0.0,0.01
+handwave_11_weiz_moshe,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_moshe,2,3,1.0,Hand-Wave,1,1.0,0.0,0.0
+handwave_12_weiz_shahar,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_shahar,0,3,1.0,Hand-Wave,1,0.995,0.004,0.001
+pickup_01_yt_N2fS83qF4lA,Pick-Up,YouTube Shorts,side_90,30.0,YT_SCUHS,4,4,0.0,Sit-to-Stand,0,0.0,0.001,0.999
+pickup_02_yt_4rc1aya3yW0,Pick-Up,YouTube Shorts,side_90,29.97,YT_JavierCarlin,3,20,0.1,Sit-to-Stand,0,0.0,0.068,0.932
+pickup_03_yt_gkMW-hLJzhA,Pick-Up,YouTube,oblique_30,30.0,YT_ElaineSwann,4,9,0.0,Sit-to-Stand,0,0.022,0.084,0.894
+pickup_04_weiz_eli,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_eli,1,4,0.5,Sit-to-Stand,0,0.004,0.443,0.553
+pickup_05_weiz_ido,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_ido,3,4,1.0,Pick-Up,1,0.0,1.0,0.0
+pickup_06_weiz_ira,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_ira,1,6,0.667,Pick-Up,1,0.031,0.657,0.312
+pickup_07_weiz_lena,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_lena,2,3,1.0,Pick-Up,1,0.0,1.0,0.0
+pickup_08_weiz_lyova,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_lyova,1,4,1.0,Pick-Up,1,0.004,0.996,0.0
+pickup_09_weiz_moshe,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_moshe,2,3,1.0,Pick-Up,1,0.0,1.0,0.0
+pickup_10_utd_s1,Pick-Up,UTD-MHAD,front_0,15.0,UTD_s1,0,4,1.0,Pick-Up,1,0.078,0.908,0.013
+pickup_11_utd_s6,Pick-Up,UTD-MHAD,front_0,15.0,UTD_s6,4,4,0.5,Sit-to-Stand,0,0.0,0.46,0.54
+pickup_12_utd_s8,Pick-Up,UTD-MHAD,front_0,15.0,UTD_s8,4,6,0.333,Sit-to-Stand,0,0.227,0.339,0.434
+sittostand_01_yt_t9VcbcNEW4E,Sit-to-Stand,YouTube Shorts,side_90,30.0,YT_OneStepPT,4,20,0.2,Pick-Up,0,0.0,0.767,0.232
+sittostand_02_yt_aB1LniT-Ns0,Sit-to-Stand,YouTube,front_0,30.0,YT_GangseoHealth,0,10,1.0,Sit-to-Stand,1,0.002,0.023,0.975
+sittostand_03_yt_9FwV5CKn9-Y,Sit-to-Stand,YouTube,side_90,30.0,YT_BanffSportMed,2,11,0.364,Pick-Up,0,0.0,0.653,0.347
+sittostand_04_yt_HhD9BwZ_75U,Sit-to-Stand,YouTube Shorts,oblique_45,25.0,YT_PersonalizedOrtho,2,17,0.588,Sit-to-Stand,1,0.399,0.061,0.54
+sittostand_05_utd_s1,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s1,0,5,1.0,Sit-to-Stand,1,0.013,0.0,0.987
+sittostand_06_utd_s2,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s2,1,4,1.0,Sit-to-Stand,1,0.01,0.0,0.99
+sittostand_07_utd_s3,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s3,0,4,1.0,Sit-to-Stand,1,0.09,0.071,0.839
+sittostand_08_utd_s4,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s4,2,4,1.0,Sit-to-Stand,1,0.0,0.003,0.997
+sittostand_09_utd_s5,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s5,3,4,1.0,Sit-to-Stand,1,0.015,0.001,0.985
+sittostand_10_utd_s6,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s6,4,4,1.0,Sit-to-Stand,1,0.0,0.0,0.999
+sittostand_11_utd_s7,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s7,0,4,1.0,Sit-to-Stand,1,0.002,0.0,0.998
+sittostand_12_utd_s8,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s8,4,5,1.0,Sit-to-Stand,1,0.0,0.0,1.0

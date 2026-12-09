@@ -21,31 +21,41 @@ pip install -r requirements.txt
 영상은 저장소에 없으므로 keypoint부터 다시 실행합니다. 프로젝트 루트에서 아래 순서로 실행합니다. **p1_2 → p2 → p3 → p4**
 
 ```bash
-python scripts/p1_2_post_processing.py   # data/raw_keypoints → 후처리
-python scripts/p2_create_dataset.py      # 영상 단위 train/val 분할, 30프레임 윈도우 → data/dataset/
-python scripts/p3_train_mlp.py           # 학습 → checkpoints/best_mlp.pth
+python scripts/p1_2_post_processing.py   # keypoint → data/processed/{raw, r30, r30_post}  (r30 = PTS 기준 30 Hz 리샘플링)
+python scripts/p2_create_dataset.py      # 사람(group_id) 단위 5-fold 분할 + 30프레임 윈도우 → data/dataset/
+python scripts/p3_train_mlp.py --exp all # Exp 0~3 학습·평가 → results/, checkpoints/  (CPU 약 5분)
 ```
 
-원본 영상이 있으면 `data/raw_videos/<Class>/*.mp4`에 두고 `python scripts/p1_create_raw_keypoints.py`로 keypoint를 다시 추출할 수 있습니다.
+- 실험 하나만 돌리려면 `--exp exp3`처럼 지정합니다.
+- 평가 방식: 모든 실험이 같은 사람 단위 5-fold 교차검증을 쓰고, seed 3개 평균 ± 표준편차로 보고합니다. 같은 사람이 학습과 검증에 동시에 들어가지 않습니다.
+- 학습 설정은 제공 베이스라인 그대로입니다 (Adam 0.001, batch 16, 30 epochs).
+- 위 명령을 두 번 실행해 같은 수치가 나오는 것을 확인했습니다.
+- 원본 영상이 있으면 `data/raw_videos/<Class>/*.mp4`에 두고 `python scripts/p1_create_raw_keypoints.py`로 keypoint를 다시 추출할 수 있습니다.
 
 ## 3. Demo
-1. 직접 촬영한 테스트 영상의 keypoint를 `data/test_keypoints/<Class>/`에 둡니다. 이 영상은 학습·검증에 쓰지 않습니다.
-2. `scripts/p4_predict.py`의 `INPUT_PATH`를 그 파일로 지정합니다.
-3. 아래 명령으로 실행합니다.
+직접 촬영한 테스트 영상의 keypoint를 `data/test_keypoints/<Class>/`에 두고 실행합니다. 이 영상은 학습·검증에 쓰지 않습니다.
 
 ```bash
-python scripts/p4_predict.py
+python scripts/p4_predict.py --input data/test_keypoints/<Class>/<file>.npz
 ```
 
-클래스별 확률과 예측 라벨이 출력되고, 터미널에 표시되는 Viser 주소에서 3D 포즈를 볼 수 있습니다.
+- 기본 체크포인트는 `checkpoints/final_model.pth`(Exp 3)입니다. 베이스라인으로 돌리려면 `--ckpt checkpoints/exp0.pth`를 붙입니다.
+- 출력: 1초 윈도우별 예측과 확신도, 클립 전체 확률, 최종 예측 라벨
+- 터미널에 표시되는 Viser 주소에서 3D 포즈를 볼 수 있습니다. 출력만 보려면 `--no-viser`를 붙입니다.
 
 ## 4. Results
-| Model | Val Accuracy | Macro-F1 |
-|---|---:|---:|
-| Baseline `ActionMLP` | (fill in) | (fill in) |
-| Final model | (fill in) | (fill in) |
+사람 단위 5-fold 교차검증, 36개 클립, seed 3개 평균 ± 표준편차입니다. 진단 → 변경 → 결과 → 해석은 [`results/experiments.md`](results/experiments.md)에 있습니다.
 
-Confusion matrix: `results/` (fill in)
+| Exp | 바꾼 것 | 윈도우 macro-F1 | 클립 정확도 | 학습−검증 차이 |
+|---|---|---:|---:|---:|
+| Exp 0 (베이스라인) | 제공 `ActionMLP`, 원본 fps keypoint | 0.567 ± 0.002 | 0.806 ± 0.000 | 0.43 |
+| Exp 1 | 30 Hz 리샘플링 (윈도우 = 1.0초) | 0.672 ± 0.012 | 0.778 ± 0.023 | 0.32 |
+| Exp 2 | 몸 기준 좌표 (시점·체격 정규화) | 0.722 ± 0.017 | 0.898 ± 0.026 | 0.27 |
+| **Exp 3 (최종)** | 모델: 1D Temporal CNN | **0.779 ± 0.051** | **0.907 ± 0.035** | **0.19** |
+
+- 가장 많이 헷갈리는 쌍: Pick-Up → Sit-to-Stand. 남은 오답은 주로 스쿼트식으로 줍는 YouTube Pick-Up 클립입니다.
+- 혼동 행렬: `results/exp3/confusion_matrix_window.png`, `results/exp3/confusion_matrix_clip.png`
+- 학습 곡선: `results/exp3/learning_curve.png`
 
 ## Data
 - 학습 영상: 클래스당 12개, 총 36개. 모두 1인 전신 영상입니다.
@@ -61,17 +71,17 @@ Confusion matrix: `results/` (fill in)
 ├── requirements.txt
 ├── scripts/
 │   ├── p1_create_raw_keypoints.py   # 영상 → MediaPipe 3D keypoint (.npz)
-│   ├── p1_2_post_processing.py      # 후처리
-│   ├── p2_create_dataset.py         # 영상 단위 분할 + 윈도우 생성
-│   ├── p3_train_mlp.py              # 학습
+│   ├── p1_2_post_processing.py      # 30 Hz 리샘플링, 후처리
+│   ├── p2_create_dataset.py         # 사람 단위 fold 분할 + 윈도우 생성
+│   ├── p3_train_mlp.py              # Exp 0~3 학습·평가 (ActionMLP, TemporalCNN)
 │   ├── p4_predict.py                # 테스트 입력 예측 + 시각화
 │   └── collect_dataset.py, topup_dataset.py, prune_and_refill.py   # 학습 영상 수집·선별 기록 (영상 필요)
-├── utils/            # viser_test.py, motion_postproc.py
+├── utils/            # pose_data.py (로드·리샘플링·특징), motion_postproc.py, viser_test.py
 ├── data/
-│   ├── manifests/        # video_manifest.csv / .json (출처)
+│   ├── manifests/        # video_manifest.csv (영상별 출처)
 │   ├── raw_keypoints/    # Sit-to-Stand / Pick-Up / Hand-Wave (.npz)
 │   ├── test_keypoints/   # 직접 촬영 테스트 keypoint
-│   └── dataset/          # labels.json, X/y .npy (p2 생성)
-├── checkpoints/      # best_mlp.pth
-└── results/          # confusion matrix, 학습 곡선
+│   └── dataset/          # labels.json, videos.csv (fold), 윈도우 .npz는 p2가 생성
+├── checkpoints/      # final_model.pth (= exp3), exp0~exp3.pth
+└── results/          # experiments.md, summary.md, exp*/ 혼동 행렬·학습 곡선·클립별 예측
 ```
