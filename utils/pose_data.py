@@ -27,11 +27,14 @@ for _a, _b in _FLIP_PAIRS:
 
 L_SH, R_SH, L_EL, R_EL, L_WR, R_WR = 11, 12, 13, 14, 15, 16
 L_HIP, R_HIP, L_KN, R_KN, L_AN, R_AN = 23, 24, 25, 26, 27, 28
+# 12 upper-body landmarks (shoulders, elbows, wrists, pinky, index, thumb):
+# immune to off-screen lower-body hallucination on chest-up webcam clips.
+UPPER_IDX = np.arange(11, 23)
 
 
 # ---------------------------------------------------------------- loading
 def class_names():
-    """Label order = class folder names sorted alphabetically (Hand-Wave=0, Pick-Up=1, Sit-to-Stand=2)."""
+    """Label order = class folder names sorted alphabetically (Clap=0, Swipe-Left=1, Swipe-Right=2)."""
     return sorted(p.name for p in RAW_KEYPOINT_DIR.iterdir() if p.is_dir())
 
 
@@ -76,6 +79,17 @@ def mirror(seq):
     """Left-right mirror of (..., 33, 3): swap left/right landmarks and negate x."""
     out = seq[..., FLIP_INDEX, :].copy()
     out[..., 0] *= -1.0
+    return out
+
+
+def mirror_labels(y, labels):
+    """Swap directional class labels under horizontal mirroring (Swipe-Left <-> Swipe-Right, Clap unchanged)."""
+    out = np.asarray(y, dtype=np.int64).copy()
+    if "Swipe-Left" in labels and "Swipe-Right" in labels:
+        sl, sr = labels["Swipe-Left"], labels["Swipe-Right"]
+        m_sl, m_sr = (out == sl), (out == sr)
+        out[m_sl] = sr
+        out[m_sr] = sl
     return out
 
 
@@ -148,7 +162,47 @@ def feat_kin(w):
     return np.concatenate([f, vel], axis=-1)
 
 
-FEATURES = {"xyz": feat_xyz, "canon": feat_canon, "kin": feat_kin}
+def _canonicalize_upper(w):
+    """Upper-body shoulder-frame normalisation per window (no lower-body / hip dependence).
+    - keep 12 upper-body landmarks (11..22: shoulders, elbows, wrists, hands)
+    - translate so the mean shoulder centre of the window is the origin
+    - divide by the mean shoulder width ||L_SH - R_SH||
+    - rotate about the vertical (+y) axis so the mean shoulder vector (L_SH - R_SH) points along +x"""
+    sh_c = (w[:, :, L_SH] + w[:, :, R_SH]) / 2.0
+    sh_vec_seq = w[:, :, L_SH] - w[:, :, R_SH]
+    sh_w = np.linalg.norm(sh_vec_seq, axis=-1).mean(axis=1)
+    upper = w[:, :, UPPER_IDX, :] - sh_c.mean(axis=1)[:, None, None, :]
+    upper = upper / (sh_w[:, None, None, None] + 1e-6)
+    sh_vec = sh_vec_seq.mean(axis=1)
+    yaw = np.arctan2(sh_vec[:, 2], sh_vec[:, 0])
+    c, s = np.cos(yaw), np.sin(yaw)
+    x, z = upper[..., 0], upper[..., 2]
+    out = upper.copy()
+    out[..., 0] = c[:, None, None] * x + s[:, None, None] * z
+    out[..., 2] = -s[:, None, None] * x + c[:, None, None] * z
+    return out
+
+
+def feat_upper_norm(w):
+    """Shoulder-centred, shoulder-width scaled, yaw-aligned upper-body 3D coordinates, (N, L, 36)."""
+    u = _canonicalize_upper(w)
+    return u.reshape(u.shape[0], u.shape[1], -1)
+
+
+def feat_upper_vel(w):
+    """Upper-body shoulder-frame coordinates + 1st-order frame-to-frame velocity Δp, (N, L, 72)."""
+    pos = feat_upper_norm(w)
+    vel = np.diff(pos, axis=1, prepend=pos[:, :1])
+    return np.concatenate([pos, vel], axis=-1)
+
+
+FEATURES = {
+    "xyz": feat_xyz,
+    "canon": feat_canon,
+    "kin": feat_kin,
+    "upper_norm": feat_upper_norm,
+    "upper_vel": feat_upper_vel,
+}
 
 
 def make_features(name, windows):

@@ -28,7 +28,7 @@ from torch.utils.data import DataLoader, TensorDataset
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from utils.pose_data import DATASET_DIR, make_features
+from utils.pose_data import DATASET_DIR, make_features, mirror_labels
 
 RESULTS_DIR = ROOT / "results"
 MODEL_DIR = ROOT / "checkpoints"
@@ -37,18 +37,26 @@ BATCH_SIZE = 16
 EPOCHS = 30
 LEARNING_RATE = 0.001
 SEEDS = (0, 1, 2)
-FINAL_EXPERIMENT = "exp3"   # chosen from results/summary.md; copied to checkpoints/final_model.pth
+FINAL_EXPERIMENT = "exp7"   # frozen on 5-fold CV before independent test evaluation
 
 # One entry per experiment. Each one changes exactly one thing relative to the experiment it builds on.
 EXPERIMENTS = {
     "exp0": dict(base=None, variant="raw", feature="xyz", model="mlp", flip=False,
                  change="Provided baseline: raw keypoints (source frame rate), 30x99 input, ActionMLP"),
     "exp1": dict(base="exp0", variant="r30", feature="xyz", model="mlp", flip=False,
-                 change="Resample every clip to 30 Hz on PTS, so each 30-frame window spans 1.0 s"),
-    "exp2": dict(base="exp1", variant="r30", feature="canon", model="mlp", flip=False,
-                 change="Body-frame coordinates: rotate about the vertical axis so the hip line is +x, scale by torso length"),
-    "exp3": dict(base="exp2", variant="r30", feature="canon", model="cnn", flip=False,
-                 change="Model: ActionMLP (flatten, ~0.4M params) -> 1D temporal CNN (shared filters over time, ~0.05M params)"),
+                 change="Resample every clip to 30 Hz on PTS so every 30-frame window spans 1.0 s"),
+    "exp2": dict(base="exp1", variant="r30", feature="upper_norm", model="mlp", flip=False,
+                 change="Upper-body shoulder-frame coordinates (12 joints 11..22, shoulder-centred/scaled/yaw-aligned, 30x36)"),
+    "exp3": dict(base="exp2", variant="r30", feature="upper_norm", model="cnn", flip=False,
+                 change="Model: ActionMLP (flatten) -> 1D Temporal CNN with global average pooling (GAP)"),
+    "exp4": dict(base="exp3", variant="r30", feature="upper_norm", model="cnn_tpp", flip=False,
+                 change="Architecture fix: GAP -> Temporal Pyramid Pooling (1+2 bins) to preserve start->end order"),
+    "exp5": dict(base="exp4", variant="r30", feature="upper_vel", model="cnn_tpp", flip=False,
+                 change="Feature physics: add 1st-order joint velocity Δp (30x36 -> 30x72) for signed swipe direction"),
+    "exp6": dict(base="exp5", variant="r30", feature="upper_vel", model="cnn_tpp", flip="swap",
+                 change="Augmentation: horizontal mirror + directional label swap (Swipe-Left <-> Swipe-Right) on train folds"),
+    "exp7": dict(base="exp6", variant="r30", feature="upper_vel", model="cnn_tpp", flip="swap", scheduler="cosine",
+                 change="Hyperparameter: fixed Adam LR -> CosineAnnealingLR (1e-3 -> 0 over 30 epochs)"),
 }
 
 
@@ -93,27 +101,74 @@ class TemporalCNN(nn.Module):
         return self.head(self.features(x.transpose(1, 2)))
 
 
+class TemporalPyramidCNN(nn.Module):
+    """1D Temporal CNN with Temporal Pyramid Pooling (1 + 2 bins) to preserve start->end directional order."""
+
+    def __init__(self, in_channels, num_classes, hidden=64, kernel=5, dropout=0.3, conv_dropout=0.0):
+        super().__init__()
+        layers = [
+            nn.Conv1d(in_channels, hidden, kernel, padding=kernel // 2),
+            nn.BatchNorm1d(hidden),
+            nn.ReLU(),
+        ]
+        if conv_dropout > 0:
+            layers.append(nn.Dropout1d(conv_dropout))
+        layers += [
+            nn.Conv1d(hidden, hidden, kernel, padding=kernel // 2),
+            nn.BatchNorm1d(hidden),
+            nn.ReLU(),
+        ]
+        if conv_dropout > 0:
+            layers.append(nn.Dropout1d(conv_dropout))
+        self.conv = nn.Sequential(*layers)
+        self.pool1 = nn.AdaptiveAvgPool1d(1)
+        self.pool2 = nn.AdaptiveAvgPool1d(2)
+        self.head = nn.Sequential(nn.Flatten(), nn.Dropout(dropout), nn.Linear(hidden * 3, num_classes))
+
+    def forward(self, x):                      # x: (N, L, D)
+        h = self.conv(x.transpose(1, 2))
+        p1 = self.pool1(h).flatten(1)
+        p2 = self.pool2(h).flatten(1)
+        return self.head(torch.cat([p1, p2], dim=1))
+
+
 def build_model(cfg, seq_len, n_feat, num_classes):
-    if cfg["model"] == "mlp":
+    m = cfg["model"]
+    if m == "mlp":
         return ActionMLP(input_size=seq_len * n_feat, num_classes=num_classes)
-    if cfg["model"] == "cnn":
-        return TemporalCNN(n_feat, num_classes)
-    raise ValueError(cfg["model"])
+    if m == "cnn":
+        return TemporalCNN(n_feat, num_classes,
+                           hidden=cfg.get("hidden", 64),
+                           kernel=cfg.get("kernel", 5),
+                           dropout=cfg.get("dropout", 0.3))
+    if m == "cnn_tpp":
+        return TemporalPyramidCNN(n_feat, num_classes,
+                                  hidden=cfg.get("hidden", 64),
+                                  kernel=cfg.get("kernel", 5),
+                                  dropout=cfg.get("dropout", 0.3),
+                                  conv_dropout=cfg.get("conv_dropout", 0.0))
+    raise ValueError(m)
 
 
 # ---------------------------------------------------------------- training
 def train_one(cfg, X_tr, y_tr, X_va, y_va, seed, num_classes):
     torch.manual_seed(seed)
     np.random.seed(seed)
+    epochs = cfg.get("epochs", EPOCHS)
+    lr = cfg.get("lr", LEARNING_RATE)
+    wd = cfg.get("weight_decay", 0.0)
+    ls = cfg.get("label_smoothing", 0.0)
     model = build_model(cfg, X_tr.shape[1], X_tr.shape[2], num_classes)
-    criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    criterion = nn.CrossEntropyLoss(label_smoothing=ls)
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=wd)
+    scheduler = (torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+                 if cfg.get("scheduler") == "cosine" else None)
     gen = torch.Generator().manual_seed(seed)
     loader = DataLoader(TensorDataset(torch.from_numpy(X_tr), torch.from_numpy(y_tr)),
-                        batch_size=BATCH_SIZE, shuffle=True, generator=gen)
+                        batch_size=cfg.get("batch_size", BATCH_SIZE), shuffle=True, generator=gen)
     Xv, yv = torch.from_numpy(X_va), torch.from_numpy(y_va)
     hist = {k: [] for k in ("train_loss", "train_acc", "val_loss", "val_acc")}
-    for _ in range(EPOCHS):
+    for _ in range(epochs):
         model.train()
         tl, tc = 0.0, 0
         for X, y in loader:
@@ -124,6 +179,8 @@ def train_one(cfg, X_tr, y_tr, X_va, y_va, seed, num_classes):
             optimizer.step()
             tl += loss.item() * len(y)
             tc += (logits.argmax(1) == y).sum().item()
+        if scheduler is not None:
+            scheduler.step()
         hist["train_loss"].append(tl / len(y_tr))
         hist["train_acc"].append(tc / len(y_tr))
         if len(y_va):
@@ -178,7 +235,10 @@ def run_experiment(name):
         for k in sorted(set(fold_v)):
             tr, va = fold_w != k, fold_w == k
             X_tr, y_tr = X[tr], y[tr]
-            if cfg["flip"]:
+            if cfg["flip"] == "swap":
+                X_tr = np.concatenate([X_tr, X_flip[tr]])
+                y_tr = np.concatenate([y_tr, mirror_labels(y_tr, labels)])
+            elif cfg["flip"]:
                 X_tr, y_tr = np.concatenate([X_tr, X_flip[tr]]), np.concatenate([y_tr, y_tr])
             _, hist, probs = train_one(cfg, X_tr, y_tr, X[va], y[va], seed, C)
             oof[va] = probs
@@ -252,6 +312,7 @@ def run_experiment(name):
         return res
 
     diag = {"clip_acc_by_source": group_acc("source"), "clip_acc_by_view": group_acc("view"),
+            "clip_acc_by_framing": group_acc("framing") if "framing" in videos[0] else {},
             "confusion_window": cm_w.tolist(), "confusion_clip": cm_c.tolist(), "classes": classes}
     off = cm_w.copy()
     np.fill_diagonal(off, 0)
@@ -260,7 +321,10 @@ def run_experiment(name):
 
     # final model on all clips for the demo (p4)
     X_all, y_all = X, y
-    if cfg["flip"]:
+    if cfg["flip"] == "swap":
+        X_all = np.concatenate([X, X_flip])
+        y_all = np.concatenate([y, mirror_labels(y, labels)])
+    elif cfg["flip"]:
         X_all, y_all = np.concatenate([X, X_flip]), np.concatenate([y, y])
     model, _, _ = train_one(cfg, X_all, y_all, X[:0], y[:0], SEEDS[0], C)
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
@@ -276,8 +340,8 @@ def run_experiment(name):
     print(f"  -> window macro-F1 {summary['window_macro_f1']['mean']:.3f}±{summary['window_macro_f1']['std']:.3f}"
           f" | clip acc {summary['clip_acc']['mean']:.3f} | train acc {summary['train_acc']['mean']:.3f}"
           f" | most confused: {diag['most_confused_window']}")
-    print(f"     by source: {diag['clip_acc_by_source']}")
-    print(f"     by view:   {diag['clip_acc_by_view']}")
+    print(f"     by source:  {diag['clip_acc_by_source']}")
+    print(f"     by framing: {diag['clip_acc_by_framing']}")
     return result
 
 

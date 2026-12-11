@@ -5,8 +5,8 @@ appears in both training and validation. 5 folds, stratified by class (Stratifie
 All experiments in p3 use these identical folds.
 
 Outputs in data/dataset/:
-  labels.json                class -> id (folder names sorted: Hand-Wave=0, Pick-Up=1, Sit-to-Stand=2)
-  videos.csv                 one row per clip: id, stem, class, label, group_id, source, view, fps, fold
+  labels.json                class -> id (folder names sorted: Clap=0, Swipe-Left=1, Swipe-Right=2)
+  videos.csv                 one row per clip: id, stem, class, label, group_id, source, view, framing, fps, fold
   windows_<variant>.npz      W (N,30,33,3) coordinates, W_flip (mirrored copy, used for training folds only),
                              y (N,), video (N,) index into videos.csv
 """
@@ -46,10 +46,10 @@ def main():
 
     with open(DATASET_DIR / "videos.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["id", "stem", "class", "label", "group_id", "source", "view", "fps", "fold"])
+        w.writerow(["id", "stem", "class", "label", "group_id", "source", "view", "framing", "fps", "fold"])
         for i, r in enumerate(rows):
             w.writerow([i, Path(r["filename"]).stem, r["class"], labels[r["class"]], r["group_id"],
-                        r["source_platform"], r["view_angle"], r["fps"], fold[i]])
+                        r["source_platform"], r["view_angle"], r.get("framing", "unknown"), r["fps"], fold[i]])
 
     print("Labels:", labels)
     for k in range(N_FOLDS):

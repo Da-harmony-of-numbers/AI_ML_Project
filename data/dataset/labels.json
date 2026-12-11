@@ -1,5 +1,5 @@
 {
-  "Hand-Wave": 0,
-  "Pick-Up": 1,
-  "Sit-to-Stand": 2
+  "Clap": 0,
+  "Swipe-Left": 1,
+  "Swipe-Right": 2
 }

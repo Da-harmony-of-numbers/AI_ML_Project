@@ -1,9 +1,17 @@
-"""Figures and numbers for results/analysis.md (run after p3).
+"""Generate all 8 publication-grade figures and analysis_numbers.json for the Final Technical Report.
 
     python scripts/analyze_results.py
 
-Reads results/exp*/ (metrics.json, predictions_clip.csv, predictions_window.csv), data/dataset/ and
-data/processed/r30/, writes results/figures/fig*.png and results/figures/analysis_numbers.json.
+Reads:
+  - data/manifests/video_manifest.csv, data/manifests/test_manifest.csv
+  - results/exp0..exp7/ (metrics.json, curves.json, predictions_clip.csv, predictions_window.csv)
+  - results/test_eval/ (test_metrics.json, test_predictions_clip.csv, test_predictions_window.csv)
+  - data/raw_keypoints/, data/test_keypoints/
+
+Writes:
+  - results/figures/fig1_dataset.png .. fig8_handedness_return_stroke.png
+  - results/figures/analysis_numbers.json
+  - results/experiments.md (4-element causal table: Diagnosis -> Change -> Result -> Interpretation)
 """
 import csv
 import json
@@ -17,20 +25,30 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from utils.pose_data import (L_AN, L_HIP, L_KN, L_SH, L_WR, R_AN, R_HIP, R_KN, R_SH, R_WR, _angle,
-                             _canonicalize)
+from utils.pose_data import _canonicalize_upper, load_keypoints, resample_uniform, window_starts
 
 RES = ROOT / "results"
 FIG = RES / "figures"
-EXPS = ["exp0", "exp1", "exp2", "exp3"]
-EXP_LABEL = {"exp0": "Exp 0\nbaseline", "exp1": "Exp 1\n30 Hz", "exp2": "Exp 2\nbody frame", "exp3": "Exp 3\ntemporal CNN"}
-CLASSES = ["Hand-Wave", "Pick-Up", "Sit-to-Stand"]
+FIG.mkdir(parents=True, exist_ok=True)
 
-# reference palette (light), validated: blue / orange / aqua
-C1, C2, C3 = "#257de0", "#f47230", "#00b894"
-CLASS_COLOR = dict(zip(CLASSES, (C1, C2, C3)))
-INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
-BLUES = matplotlib.colors.LinearSegmentedColormap.from_list("seq", ["#f4f8fd", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"])
+EXPS = ["exp0", "exp1", "exp2", "exp3", "exp4", "exp5", "exp6", "exp7"]
+EXP_SHORT = {
+    "exp0": "Exp 0\nBaseline",
+    "exp1": "Exp 1\n30 Hz",
+    "exp2": "Exp 2\nUpper-Norm",
+    "exp3": "Exp 3\nCNN-GAP",
+    "exp4": "Exp 4\nCNN-TPP",
+    "exp5": "Exp 5\n+Velocity",
+    "exp6": "Exp 6\nMirrorSwap",
+    "exp7": "Exp 7\nCosineLR",
+}
+CLASSES = ["Clap", "Swipe-Left", "Swipe-Right"]
+C1, C2, C3, RED = "#257de0", "#f47230", "#00b894", "#d63031"
+CLASS_COLOR = {"Clap": C1, "Swipe-Left": C2, "Swipe-Right": C3}
+INK, INK2, GRID = "#191919", "#555555", "#e6e6e6"
+BLUES = matplotlib.colors.LinearSegmentedColormap.from_list(
+    "seq", ["#f4f8fd", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
+)
 
 plt.rcParams.update({
     "font.size": 9, "axes.edgecolor": "#bdbdbd", "axes.labelcolor": INK2, "xtick.color": INK2,
@@ -41,9 +59,6 @@ plt.rcParams.update({
 })
 
 NUM = {}
-LABEL_OFFSET = {("lean", "pickup_01"): (6, -16), ("lean", "pickup_12"): (8, 8), ("lean", "pickup_02"): (8, -14),
-                ("lean", "pickup_03"): (-10, 8), ("wrist", "pickup_02"): "data:(96, 1.02)", ("wrist", "pickup_03"): (-10, 8),
-                ("wrist", "pickup_01"): (8, 6), ("wrist", "pickup_12"): (8, 6)}
 
 
 def rcsv(p):
@@ -61,385 +76,405 @@ def save(fig, name):
     print("  wrote", name)
 
 
-def annotate_cells(ax, M, fmt, thresh):
-    for i in range(M.shape[0]):
-        for j in range(M.shape[1]):
-            ax.text(j, i, fmt(i, j), ha="center", va="center", fontsize=8,
-                    color="white" if M[i, j] > thresh else INK)
+def annotate_cm(ax, cm, classes, title, show_ylabel=True):
+    pct = cm / np.maximum(cm.sum(1, keepdims=True), 1)
+    ax.imshow(pct, cmap=BLUES, vmin=0, vmax=1)
+    for i in range(len(classes)):
+        for j in range(len(classes)):
+            col = "white" if pct[i, j] > 0.55 else (RED if (i != j and cm[i, j] > 0) else INK)
+            wt = "bold" if (i == j or cm[i, j] > 0) else "normal"
+            ax.text(j, i, f"{pct[i, j]:.0%}\n({cm[i, j]})", ha="center", va="center",
+                    fontsize=8.5, color=col, fontweight=wt)
+    ax.set_xticks(range(len(classes)), classes)
+    if show_ylabel:
+        ax.set_yticks(range(len(classes)), classes)
+        ax.set_ylabel("True")
+    else:
+        ax.set_yticks([])
+    ax.set_xlabel("Predicted")
+    ax.grid(False)
+    ax.tick_params(length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.set_title(title, loc="left", fontsize=9.5)
 
 
-# ------------------------------------------------------------------ fig 1 dataset
-def fig_dataset(videos):
-    views = ["front_0", "oblique_30", "oblique_45", "side_90"]
-    sources = ["YouTube", "UTD-MHAD", "Weizmann"]
-    src = lambda s: "YouTube" if s.startswith("YouTube") else ("Weizmann" if s.startswith("Weizmann") else s)
-    A = np.array([[sum(1 for v in videos if v["class"] == c and src(v["source"]) == s) for s in sources] for c in CLASSES])
-    B = np.array([[sum(1 for v in videos if v["class"] == c and v["view"] == w) for w in views] for c in CLASSES])
-    NUM["dataset_source"] = {c: dict(zip(sources, A[i].tolist())) for i, c in enumerate(CLASSES)}
-    NUM["dataset_view"] = {c: dict(zip(views, B[i].tolist())) for i, c in enumerate(CLASSES)}
-    fig, axes = plt.subplots(1, 2, figsize=(9, 2.8), gridspec_kw={"width_ratios": [3, 4]})
-    for ax, M, cols, title in ((axes[0], A, sources, "Clips per class by source"),
-                               (axes[1], B, ["front 0°", "oblique 30°", "oblique 45°", "side 90°"], "Clips per class by camera view")):
-        ax.imshow(M, cmap=BLUES, vmin=0, vmax=12, aspect="auto")
+# ------------------------------------------------------------------ Fig 1: Dataset & Framing Structure
+def fig1_dataset():
+    tr = rcsv(ROOT / "data/manifests/video_manifest.csv")
+    te = rcsv(ROOT / "data/manifests/test_manifest.csv")
+    sources = ["UTD-MHAD\n(Full 15fps)", "KTH Action\n(Full 25fps)", "Smart-TV\n(Upper 15fps)"]
+    src_keys = ["UTD-MHAD", "KTH Action DB", "Smart-TV Gesture (imsparsh)"]
+    views = ["front_0", "oblique_35", "oblique_55"]
+    view_lbls = ["Front 0°", "Oblique 35°", "Hard 55°"]
+
+    A = np.array([[sum(1 for r in tr if r["class"] == c and r["source_platform"] == s) for s in src_keys] for c in CLASSES])
+    B = np.array([[sum(1 for r in te if r["class"] == c and r["view_angle"] == v) for v in views] for c in CLASSES])
+    NUM["train_by_source"] = {c: dict(zip(src_keys, A[i].tolist())) for i, c in enumerate(CLASSES)}
+    NUM["test_by_view"] = {c: dict(zip(views, B[i].tolist())) for i, c in enumerate(CLASSES)}
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.0))
+    for ax, M, cols, vmax, title in (
+        (axes[0], A, sources, 10, "Training / CV set (48 clips, 31 person groups)"),
+        (axes[1], B, view_lbls, 6, "Independent unseen test set (24 webcam clips)"),
+    ):
+        ax.imshow(M, cmap=BLUES, vmin=0, vmax=vmax, aspect="auto")
+        for i in range(M.shape[0]):
+            for j in range(M.shape[1]):
+                col = "white" if M[i, j] > vmax * 0.55 else (RED if M[i, j] == 0 else INK)
+                ax.text(j, i, str(M[i, j]), ha="center", va="center", fontsize=9.5,
+                        color=col, fontweight="bold")
         ax.set_xticks(range(len(cols)), cols)
         ax.set_yticks(range(3), CLASSES if ax is axes[0] else [])
         ax.grid(False)
         ax.tick_params(length=0)
         for s in ax.spines.values():
             s.set_visible(False)
-        annotate_cells(ax, M, lambda i, j, M=M: str(M[i, j]), 6)
         ax.set_title(title, loc="left")
-    fig.suptitle("Figure 1. Dataset: 36 clips, 12 per class — view and source differ by class", x=0.01, ha="left",
-                 fontsize=10, fontweight="bold", y=1.04)
+    fig.suptitle("Figure 1. Dataset composition: Clap has 0 upper-body webcam training clips (framing asymmetry)",
+                 x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.03)
     save(fig, "fig1_dataset.png")
 
 
-# ------------------------------------------------------------------ fig 2 progression
-def fig_progression():
+# ------------------------------------------------------------------ Fig 2: Causal Progression (Exp 0 -> Exp 7)
+def fig2_progression():
     M = {e: metrics(e) for e in EXPS}
-    fig, ax = plt.subplots(figsize=(7.5, 3.6))
     x = np.arange(len(EXPS))
-    rows = []
-    for key, color, name, dy in (("clip_acc", C1, "Clip accuracy (36 clips)", 8),
-                                 ("window_macro_f1", C2, "Window macro-F1", -14)):
+    fig, ax = plt.subplots(figsize=(9.8, 4.0))
+
+    for key, color, label, va_pos in (
+        ("clip_acc", C1, "Clip accuracy (48 clips, 5-fold CV)", "bottom"),
+        ("window_macro_f1", C2, "Window macro-F1 (5-fold CV)", "top"),
+    ):
         mean = np.array([M[e]["metrics"][key]["mean"] for e in EXPS])
         std = np.array([M[e]["metrics"][key]["std"] for e in EXPS])
-        seeds = [[s[key] for s in M[e]["per_seed"]] for e in EXPS]
-        for i, ss in enumerate(seeds):
-            ax.scatter(np.full(len(ss), x[i] - 0.12), ss, s=14, color=color, alpha=0.45,
-                       linewidths=0, zorder=2)
-        ax.errorbar(x, mean, yerr=std, color=color, lw=2, marker="o", ms=7, capsize=3, zorder=3,
-                    markeredgecolor="white", markeredgewidth=1.2, label=name)
+        for i, e in enumerate(EXPS):
+            ss = [s[key] for s in M[e]["per_seed"]]
+            ax.scatter(np.full(len(ss), x[i] - 0.14), ss, s=16, color=color, alpha=0.4, linewidths=0, zorder=2)
+        ax.errorbar(x, mean, yerr=std, color=color, lw=2.2, marker="o", ms=7, capsize=3,
+                    markeredgecolor="white", markeredgewidth=1.2, label=label, zorder=4)
         for i, m in enumerate(mean):
-            above = key == "clip_acc"
-            ax.text(x[i] + 0.04, m + std[i] + 0.008 if above else m - std[i] - 0.008, f"{m:.3f}", ha="left",
-                    va="bottom" if above else "top", fontsize=8, color=INK)
-        rows.append((key, mean, std))
-    ax.set_xticks(x, [EXP_LABEL[e] for e in EXPS])
-    ax.set_ylim(0.5, 1.0)
-    ax.set_ylabel("score (5-fold CV, mean ± std over 3 seeds)")
+            dy = std[i] + 0.010 if va_pos == "bottom" else -(std[i] + 0.012)
+            ax.text(x[i] + 0.05, m + dy, f"{m:.3f}", ha="left", va=va_pos, fontsize=8, color=INK, fontweight="bold")
+
+    ub = [M[e]["diagnostics"]["clip_acc_by_framing"]["upper_body"]["clip_acc"] for e in EXPS]
+    ax.plot(x, ub, color=C3, lw=1.8, ls="--", marker="s", ms=5.5, markeredgecolor="white",
+            label="Upper-body webcam clip acc (Smart-TV, n=16)", zorder=3)
+
+    ax.set_xticks(x, [EXP_SHORT[e] for e in EXPS])
+    ax.set_ylim(0.58, 1.05)
+    ax.set_ylabel("Score (5-fold person-level CV, 3 seeds)")
     ax.legend(loc="lower right")
-    ax.set_title("Figure 2. Each change vs. the provided baseline (faint dots left of each point = the 3 seeds)", loc="left")
+    ax.set_title("Figure 2. Causal experiment progression (Exp 0 -> Exp 7): single-variable ablation on 5-fold CV", loc="left")
     save(fig, "fig2_progression.png")
-    NUM["progression"] = {e: {k: round(M[e]["metrics"][k]["mean"], 3) for k in ("clip_acc", "window_macro_f1", "window_acc", "train_acc")}
-                          | {"gap": round(M[e]["metrics"]["gap_train_minus_val"], 3),
-                             "window_f1_seeds": [round(s["window_macro_f1"], 3) for s in M[e]["per_seed"]],
-                             "clip_acc_seeds": [round(s["clip_acc"], 3) for s in M[e]["per_seed"]]} for e in EXPS}
+    NUM["progression"] = {
+        e: {
+            "window_acc": round(M[e]["metrics"]["window_acc"]["mean"], 4),
+            "window_macro_f1": round(M[e]["metrics"]["window_macro_f1"]["mean"], 4),
+            "window_f1_std": round(M[e]["metrics"]["window_macro_f1"]["std"], 4),
+            "clip_acc": round(M[e]["metrics"]["clip_acc"]["mean"], 4),
+            "clip_acc_std": round(M[e]["metrics"]["clip_acc"]["std"], 4),
+            "upper_body_acc": M[e]["diagnostics"]["clip_acc_by_framing"]["upper_body"]["clip_acc"],
+            "gap": round(M[e]["metrics"]["gap_train_minus_val"], 4),
+        } for e in EXPS
+    }
 
 
-# ------------------------------------------------------------------ fig 3 overfitting
-def fig_overfit():
+# ------------------------------------------------------------------ Fig 3: Overfitting & Learning Curves
+def fig3_overfitting():
     M = {e: metrics(e) for e in EXPS}
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), gridspec_kw={"width_ratios": [1, 1.3]})
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 3.6), gridspec_kw={"width_ratios": [1.1, 1.25]})
+
     ax = axes[0]
     x = np.arange(len(EXPS))
     tr = [M[e]["metrics"]["train_acc"]["mean"] for e in EXPS]
     va = [M[e]["metrics"]["window_acc"]["mean"] for e in EXPS]
     for i in x:
         ax.plot([i, i], [va[i], tr[i]], color="#bdbdbd", lw=2, zorder=1)
-        ax.annotate(f"gap {tr[i] - va[i]:.2f}", (i, (tr[i] + va[i]) / 2), textcoords="offset points", xytext=(-6, 0),
-                    fontsize=8, color=INK2, va="center", ha="right")
-    ax.scatter(x, tr, color=C1, s=45, zorder=3, edgecolor="white", label="train accuracy")
-    ax.scatter(x, va, color=C2, s=45, zorder=3, edgecolor="white", label="validation accuracy (window)")
-    ax.set_xticks(x, ["Exp 0", "Exp 1", "Exp 2", "Exp 3"])
-    ax.set_ylim(0.5, 1.03)
-    ax.set_xlim(-0.75, 3.3)
+        ax.text(i, (tr[i] + va[i]) / 2, f" {tr[i]-va[i]:.2f}", fontsize=7.5, color=INK2, va="center", ha="left")
+    ax.scatter(x, tr, color=C1, s=46, zorder=3, edgecolor="white", label="Train accuracy")
+    ax.scatter(x, va, color=C2, s=46, zorder=3, edgecolor="white", label="Validation accuracy (window)")
+    ax.set_xticks(x, [f"E{i}" for i in range(len(EXPS))])
+    ax.set_ylim(0.75, 1.03)
+    ax.set_xlim(-0.5, len(EXPS) - 0.3)
+    ax.set_ylabel("Accuracy")
     ax.legend(loc="lower right")
-    ax.set_title("Train vs. validation (last epoch)", loc="left")
+    ax.set_title("Train vs. validation gap (last epoch)", loc="left")
 
     ax = axes[1]
-    for e, color, name in (("exp0", C1, "Exp 0 ActionMLP"), ("exp3", C2, "Exp 3 temporal CNN")):
-        ep, trc, vac = learning_curves(e)
-        ax.plot(ep, trc, color=color, lw=1.2, alpha=0.45)
-        ax.plot(ep, vac, color=color, lw=2, label=f"{name}: validation")
-    ax.set_xlabel("epoch")
-    ax.set_ylabel("window accuracy")
-    ax.set_ylim(0.25, 1.03)
-    ax.legend(loc="lower right")
-    ax.set_title("Learning curves (mean over 5 folds × 3 seeds; thin = train)", loc="left")
-    fig.suptitle("Figure 3. Overfitting shrinks: train−validation gap 0.43 → 0.19", x=0.01, ha="left",
-                 fontsize=10, fontweight="bold", y=1.03)
+    for e, color, name in (
+        ("exp0", C1, "Exp 0 ActionMLP (388K params)"),
+        ("exp3", C3, "Exp 3 TemporalCNN-GAP (33K params)"),
+        ("exp7", C2, "Exp 7 Final TPP+Vel+Cosine (44K params)"),
+    ):
+        c = json.load(open(RES / e / "curves.json"))
+        ep = np.arange(1, len(c["train_acc"]) + 1)
+        ax.plot(ep, c["train_acc"], color=color, lw=1.1, alpha=0.35, ls="--")
+        ax.plot(ep, c["val_acc"], color=color, lw=2.1, label=name)
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Window accuracy")
+    ax.set_ylim(0.35, 1.03)
+    ax.legend(loc="lower right", fontsize=8)
+    ax.set_title("Learning curves (5 folds x 3 seeds; dashed = train)", loc="left")
+    fig.suptitle("Figure 3. Parameter efficiency (8.7x smaller) and smoother convergence with CosineAnnealingLR",
+                 x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.03)
     save(fig, "fig3_overfitting.png")
 
 
-def learning_curves(e):
-    """Re-run nothing: rebuild mean curves from the stored learning_curve data if present, else from metrics."""
-    p = RES / e / "curves.json"
-    d = json.load(open(p, encoding="utf-8"))
-    return np.arange(1, len(d["train_acc"]) + 1), np.array(d["train_acc"]), np.array(d["val_acc"])
-
-
-# ------------------------------------------------------------------ fig 4 per-class F1
-def fig_per_class():
+# ------------------------------------------------------------------ Fig 4: Per-class Window F1
+def fig4_per_class():
     M = {e: metrics(e) for e in EXPS}
-    fig, ax = plt.subplots(figsize=(7, 3.4))
     x = np.arange(len(EXPS))
+    fig, ax = plt.subplots(figsize=(8.8, 3.6))
     for c in CLASSES:
         v = [M[e]["metrics"]["per_class_f1"][c] for e in EXPS]
-        ax.plot(x, v, color=CLASS_COLOR[c], lw=2, marker="o", ms=7, markeredgecolor="white", markeredgewidth=1.2, label=c)
-        ax.annotate(f"{c} {v[-1]:.2f}", (x[-1], v[-1]), textcoords="offset points", xytext=(10, 0), va="center",
-                    fontsize=8, color=INK)
-        ax.annotate(f"{v[0]:.2f}", (x[0], v[0]), textcoords="offset points", xytext=(-10, 0), ha="right", va="center",
-                    fontsize=8, color=INK2)
-    ax.set_xticks(x, [EXP_LABEL[e] for e in EXPS])
-    ax.set_xlim(-0.5, 3.9)
-    ax.set_ylim(0.2, 1.0)
-    ax.set_ylabel("window F1 (mean over 3 seeds)")
+        ax.plot(x, v, color=CLASS_COLOR[c], lw=2.2, marker="o", ms=7, markeredgecolor="white", markeredgewidth=1.2, label=c)
+        ax.annotate(f"{v[0]:.2f}", (x[0], v[0]), textcoords="offset points", xytext=(-10, 0), ha="right", va="center", fontsize=8, color=INK2)
+        dy_end = 7 if c == "Swipe-Left" else (-8 if c == "Swipe-Right" else 0)
+        ax.annotate(f"{c} {v[-1]:.3f}", (x[-1], v[-1]), textcoords="offset points", xytext=(8, dy_end), va="center", fontsize=8, color=INK, fontweight="bold")
+    ax.axvline(3, color="#cccccc", ls=":", lw=1.2)
+    ax.text(3.05, 0.67, "Exp 3 GAP drops\ndirectional Swipes;\nExp 4 TPP recovers", fontsize=7.5, color=INK2)
+    ax.set_xticks(x, [EXP_SHORT[e] for e in EXPS])
+    ax.set_xlim(-0.6, len(EXPS) + 0.55)
+    ax.set_ylim(0.64, 1.02)
+    ax.set_ylabel("Window F1 (mean over 3 seeds)")
     ax.legend(loc="lower right", ncol=3)
-    ax.set_title("Figure 4. Per-class F1: Pick-Up and Sit-to-Stand gain most, Hand-Wave stays high", loc="left")
+    ax.set_title("Figure 4. Per-class window F1 across Exp 0 -> Exp 7: TPP + velocity lift both Swipe directions", loc="left")
     save(fig, "fig4_per_class_f1.png")
-    NUM["per_class_f1"] = {e: M[e]["metrics"]["per_class_f1"] for e in EXPS}
 
 
-# ------------------------------------------------------------------ fig 5 confusion
-def fig_confusion():
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
-    for ax, e, title in ((axes[0], "exp0", "Exp 0 baseline (172 windows)"), (axes[1], "exp3", "Exp 3 final (229 windows)")):
+# ------------------------------------------------------------------ Fig 5: CV Confusion Matrices (Exp 0, 3, 7)
+def fig5_cv_confusion():
+    fig, axes = plt.subplots(1, 3, figsize=(10.6, 3.4), gridspec_kw={"wspace": 0.14})
+    for idx, (ax, e, title) in enumerate((
+        (axes[0], "exp0", "Exp 0 Baseline (87 win)"),
+        (axes[1], "exp3", "Exp 3 CNN-GAP (179 win)"),
+        (axes[2], "exp7", "Exp 7 Final TPP+Vel (179 win)"),
+    )):
         cm = np.array(metrics(e)["diagnostics"]["confusion_window"])
-        pct = cm / cm.sum(1, keepdims=True)
-        ax.imshow(pct, cmap=BLUES, vmin=0, vmax=1)
-        annotate_cells(ax, pct, lambda i, j, cm=cm, pct=pct: f"{pct[i, j]:.0%}\n({cm[i, j]})", 0.55)
-        ax.set_xticks(range(3), CLASSES)
-        ax.set_yticks(range(3), CLASSES)
-        ax.set_xlabel("predicted")
-        ax.set_ylabel("true")
-        ax.grid(False)
-        ax.tick_params(length=0)
-        for s in ax.spines.values():
-            s.set_visible(False)
-        ax.set_title(title, loc="left")
-        NUM.setdefault("confusion_window", {})[e] = cm.tolist()
-    fig.suptitle("Figure 5. Window-level confusion (row %, out-of-fold, seed-averaged): Pick-Up → Sit-to-Stand remains the main error",
-                 x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.02)
-    save(fig, "fig5_confusion.png")
+        annotate_cm(ax, cm, CLASSES, title, show_ylabel=(idx == 0))
+    fig.suptitle("Figure 5. Out-of-fold CV confusion (window-level, seed-averaged): GAP -> TPP resolves directional flips",
+                 x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.03)
+    save(fig, "fig5_cv_confusion.png")
 
 
-# ------------------------------------------------------------------ fig 6 frame rate (exp0 -> exp1)
-def fig_framerate():
-    groups = [("15 fps\nUTD", lambda f: f < 20), ("25 fps\nWeizmann + 1 YT", lambda f: 20 <= f < 27),
-              ("30 fps\nYouTube", lambda f: 27 <= f < 40), ("60 fps\nYouTube", lambda f: f >= 40)]
-    fps_of = {v["stem"]: float(v["fps"]) for v in rcsv(ROOT / "data/dataset/videos.csv")}
-    out = {}
-    for e in ("exp0", "exp1"):
-        W = rcsv(RES / e / "predictions_window.csv")
-        out[e] = []
-        for name, fn in groups:
-            sel = [int(r["correct"]) for r in W if fn(fps_of[r["stem"]])]
-            out[e].append((np.mean(sel), len(sel)))
-    fig, ax = plt.subplots(figsize=(7.5, 3.4))
-    x = np.arange(len(groups))
-    w = 0.36
-    for k, (e, color, name) in enumerate((("exp0", C1, "Exp 0 (30 frames = 2.0 / 1.2 / 1.0 / 0.5 s)"),
-                                         ("exp1", C2, "Exp 1 (every window = 1.0 s)"))):
-        vals = [a for a, _ in out[e]]
-        xs = x + (k - 0.5) * (w + 0.02)
-        ax.bar(xs, vals, width=w, color=color, label=name)
-        for xi, (a, n) in zip(xs, out[e]):
-            ax.text(xi, a + 0.02, f"{a:.0%}\nn={n}", ha="center", va="bottom", fontsize=7.5, color=INK)
-    ax.set_xticks(x, [g for g, _ in groups])
-    ax.set_ylim(0, 1.15)
-    ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
-    ax.set_ylabel("window accuracy")
-    ax.legend(loc="upper left", ncol=2)
-    ax.set_title("Figure 6. Exp 0 errors sit in the 30 fps YouTube clips — resampling to 30 Hz (Exp 1) does not fix them",
-                 loc="left")
-    save(fig, "fig6_framerate.png")
-    NUM["window_acc_by_fps"] = {e: {g.split("\n")[0]: {"acc": round(a, 3), "n": n} for (g, _), (a, n) in zip(groups, out[e])}
-                                for e in out}
+# ------------------------------------------------------------------ Fig 6: Independent Test Performance Breakdown
+def fig6_test_comparison():
+    tm = json.load(open(RES / "test_eval/test_metrics.json"))
+    b, f = tm["baseline_exp0"], tm["final_exp7"]
 
+    fig, axes = plt.subplots(1, 2, figsize=(10.2, 3.6))
 
-# ------------------------------------------------------------------ fig 7 view (exp1 -> exp2)
-def fig_view(videos):
-    d = np.load(ROOT / "data/dataset/windows_r30.npz")
-    W, vid = d["W"].astype(float), d["video"]
-    C = _canonicalize(W)
-    cats, xs_, zs_ = [], [], []
-    for view, vname in (("side_90", "side view"), ("front_0", "front view")):
-        ids = [int(v["id"]) for v in videos if v["view"] == view and v["class"] != "Hand-Wave"]
-        m = np.isin(vid, ids)
-        for S, frame in ((W, "camera coords"), (C, "body coords")):
-            tr = S[m][:, :, [L_SH, R_SH]].mean(2) - S[m][:, :, [L_HIP, R_HIP]].mean(2)
-            t = tr.reshape(-1, 3)
-            t = t / np.linalg.norm(t, axis=1, keepdims=True)
-            lean = t[:, 1] < np.cos(np.radians(30))
-            cats.append(f"{vname}\n{frame}")
-            xs_.append(abs(t[lean, 0]).mean())
-            zs_.append(abs(t[lean, 2]).mean())
-    NUM["lean_axis"] = {c.replace("\n", ", "): {"x": round(a, 2), "z": round(b, 2)} for c, a, b in zip(cats, xs_, zs_)}
-
-    fig, axes = plt.subplots(1, 2, figsize=(11, 3.6), gridspec_kw={"width_ratios": [1.1, 1]})
+    # Left: Per-class recall on unseen test clips
     ax = axes[0]
-    x = np.arange(len(cats))
-    w = 0.36
-    for k, (vals, color, name) in enumerate(((xs_, C1, "|x| (camera left-right)"), (zs_, C2, "|z| (camera depth)"))):
-        xx = x + (k - 0.5) * (w + 0.02)
-        ax.bar(xx, vals, width=w, color=color, label=name)
-        for xi, v in zip(xx, vals):
-            ax.text(xi, v + 0.02, f"{v:.2f}", ha="center", va="bottom", fontsize=7.5)
-    ax.set_xticks(x, cats)
-    ax.set_ylim(0, 1)
-    ax.set_ylabel("mean |component| of trunk direction")
-    ax.legend(loc="upper right", ncol=1)
-    ax.set_title("Forward lean (>30°): axis depends on camera view\nuntil coordinates are body-aligned", loc="left")
+    b_cm = np.array(b["confusion_clip"])
+    f_cm = np.array(f["confusion_clip"])
+    b_rec = np.diag(b_cm) / b_cm.sum(1)
+    f_rec = np.diag(f_cm) / f_cm.sum(1)
+    x = np.arange(3)
+    w = 0.34
+    ax.bar(x - w / 2, b_rec, w, color="#9fb3c8", label=f"Baseline Exp 0 (Clip {b['clip_acc']:.1%}, Win {b['window_acc']:.1%})")
+    ax.bar(x + w / 2, f_rec, w, color=C1, label=f"Frozen Final Exp 7 (Clip {f['clip_acc']:.1%}, Win {f['window_acc']:.1%})")
+    for i in range(3):
+        ax.text(x[i] - w / 2, b_rec[i] + 0.03, f"{b_rec[i]:.0%}\n({b_cm[i,i]}/{b_cm[i].sum()})", ha="center", va="bottom", fontsize=8)
+        ax.text(x[i] + w / 2, f_rec[i] + 0.03, f"{f_rec[i]:.0%}\n({f_cm[i,i]}/{f_cm[i].sum()})", ha="center", va="bottom", fontsize=8, fontweight="bold")
+    ax.set_xticks(x, CLASSES)
+    ax.set_ylim(0, 1.40)
+    ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.set_ylabel("Unseen test clip recall")
+    ax.legend(loc="upper left", fontsize=8)
+    ax.set_title("Per-class recall (24 unseen direct-filmed clips)", loc="left")
 
+    # Right: Accuracy by camera angle
     ax = axes[1]
-    groups = [("front_0", "front 0°", C1), ("side_90", "side 90°", C2), ("oblique", "oblique 30/45°", C3)]
-    for key, name, color in groups:
-        ids = [v["stem"] for v in videos if v["class"] != "Hand-Wave" and (v["view"] == key or (key == "oblique" and v["view"].startswith("oblique")))]
-        accs = []
-        for e in EXPS:
-            P = {r["stem"]: int(r["correct"]) for r in rcsv(RES / e / "predictions_clip.csv")}
-            accs.append(np.mean([P[s] for s in ids]))
-        ax.plot(range(4), accs, color=color, lw=2, marker="o", ms=7, markeredgecolor="white", markeredgewidth=1.2,
-                label=f"{name} (n={len(ids)})")
-        ax.annotate(f"{accs[-1]:.0%}", (3, accs[-1]), textcoords="offset points", xytext=(8, 0), va="center", fontsize=8)
-        NUM.setdefault("clip_acc_by_view_pickup_sts", {})[name] = {"n": len(ids), **{e: round(a, 3) for e, a in zip(EXPS, accs)}}
-    ax.set_xticks(range(4), [EXP_LABEL[e] for e in EXPS])
-    ax.set_ylim(-0.05, 1.08)
-    ax.set_xlim(-0.3, 3.4)
-    ax.set_ylabel("clip accuracy (Pick-Up + Sit-to-Stand)")
-    ax.legend(loc="lower right")
-    ax.set_title("Clip accuracy by view, Pick-Up and Sit-to-Stand clips", loc="left")
-    fig.suptitle("Figure 7. Exp 1 → Exp 2 diagnosis: camera-relative coordinates let the view act as a class cue",
+    views = ["front_0", "oblique_35", "oblique_55"]
+    vlbls = ["Front 0°\n(n=12)", "Oblique 35°\n(n=10)", "Hard 55°\n(n=2)"]
+    bv = [b["clip_acc_by_view"][v]["clip_acc"] for v in views]
+    fv = [f["clip_acc_by_view"][v]["clip_acc"] for v in views]
+    ax.bar(x - w / 2, bv, w, color="#9fb3c8", label="Baseline Exp 0")
+    ax.bar(x + w / 2, fv, w, color=C2, label="Frozen Final Exp 7")
+    for i in range(3):
+        ax.text(x[i] - w / 2, bv[i] + 0.03, f"{bv[i]:.0%}", ha="center", va="bottom", fontsize=8)
+        ax.text(x[i] + w / 2, fv[i] + 0.03, f"{fv[i]:.0%}", ha="center", va="bottom", fontsize=8, fontweight="bold")
+    ax.set_xticks(x, vlbls)
+    ax.set_ylim(0, 1.22)
+    ax.set_ylabel("Unseen test clip accuracy")
+    ax.legend(loc="upper left", fontsize=8)
+    ax.set_title("Generalization by camera angle (yaw alignment effect)", loc="left")
+
+    fig.suptitle("Figure 6. Independent unseen test evaluation: Swipes jump (+43%p / +50%p) & oblique 55° hits 100%, while Clap shifts",
+                 x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.03)
+    save(fig, "fig6_test_comparison.png")
+    NUM["test_eval"] = {"baseline": b, "final": f}
+
+
+# ------------------------------------------------------------------ Fig 7: Failure Analysis #1 — Clap Wrist-Height Domain Shift
+def fig7_failure_domain_shift():
+    tr = rcsv(ROOT / "data/manifests/video_manifest.csv")
+    te = rcsv(ROOT / "data/manifests/test_manifest.csv")
+
+    def collect_xy(paths):
+        xs, ys = [], []
+        for p in paths:
+            pts, vis, t_sec, _ = load_keypoints(p)
+            seq, _ = resample_uniform(pts, vis, t_sec, 30.0)
+            st = window_starts(len(seq))
+            if not st:
+                continue
+            W = np.stack([seq[s:s + 30] for s in st])
+            u = _canonicalize_upper(W)
+            lwr, rwr = u[:, :, 4, :], u[:, :, 5, :]
+            dist = np.linalg.norm(lwr - rwr, axis=-1).mean(1)
+            max_y = np.maximum(lwr[..., 1].mean(1), rwr[..., 1].mean(1))
+            xs.extend(dist.tolist())
+            ys.extend(max_y.tolist())
+        return np.array(xs), np.array(ys)
+
+    tr_clap = collect_xy([ROOT / r["npz_relpath"] for r in tr if r["class"] == "Clap"])
+    tr_sw_im = collect_xy([ROOT / r["npz_relpath"] for r in tr if r["source_platform"] == "Smart-TV Gesture (imsparsh)"])
+    tr_sw_utd = collect_xy([ROOT / r["npz_relpath"] for r in tr if r["class"] != "Clap" and r["source_platform"] == "UTD-MHAD"])
+    te_clap = collect_xy([ROOT / r["npz_relpath"] for r in te if r["class"] == "Clap"])
+
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 3.9), gridspec_kw={"width_ratios": [1.15, 1.15], "wspace": 0.34})
+
+    # Panel A: Feature distribution scatter
+    ax = axes[0]
+    ax.scatter(tr_clap[0], tr_clap[1], c=C1, s=28, alpha=0.75, label=f"Train Clap (Full-body UTD/KTH, n={len(tr_clap[0])})")
+    ax.scatter(tr_sw_utd[0], tr_sw_utd[1], c="#95a5a6", s=22, alpha=0.45, marker="^", label=f"Train Swipe (UTD Full-body, n={len(tr_sw_utd[0])})")
+    ax.scatter(tr_sw_im[0], tr_sw_im[1], c=C2, s=34, alpha=0.80, marker="s", label=f"Train Swipe (Smart-TV Webcam, n={len(tr_sw_im[0])})")
+    ax.scatter(te_clap[0], te_clap[1], c=RED, s=42, alpha=0.90, marker="X", edgecolor="white", lw=0.4,
+               label=f"TEST Clap (Seated Webcam, n={len(te_clap[0])})")
+    ax.axhline(-0.45, color=INK2, ls="--", lw=1.1)
+    ax.text(3.1, -0.41, "Spurious y-height boundary", ha="right", va="bottom", fontsize=7.5, color=INK2)
+    ax.set_xlabel("Mean inter-wrist distance ||L_WR - R_WR|| (shoulder widths)")
+    ax.set_ylabel("Higher wrist height max(L_WR.y, R_WR.y)")
+    ax.set_title("A. Wrist-height shortcut: train vs. seated test Clap", loc="left", fontsize=9.2)
+    ax.legend(loc="lower right", fontsize=7.2, frameon=True, facecolor="white", framealpha=0.92, edgecolor="#dddddd")
+
+    # Panel B: Temporal trace on test_clap_01_front (smoking gun at 3.0s)
+    ax = axes[1]
+    pts, vis, t_sec, _ = load_keypoints(ROOT / "data/test_keypoints/Clap/test_clap_01_front.npz")
+    seq, _ = resample_uniform(pts, vis, t_sec, 30.0)
+    st = window_starts(len(seq))
+    W = np.stack([seq[s:s + 30] for s in st])
+    u = _canonicalize_upper(W)
+    wy = np.maximum(u[:, :, 4, 1].mean(1), u[:, :, 5, 1].mean(1))
+    win_t = np.array(st) / 30.0
+
+    wrows = [r for r in rcsv(RES / "test_eval/test_predictions_window.csv")
+             if r["model"] == "final_exp7" and r["stem"] == "test_clap_01_front"]
+    p_clap = np.array([float(r["p_Clap"]) for r in wrows])
+
+    ax2 = ax.twinx()
+    l1 = ax.plot(win_t, wy, color=C2, lw=2.2, marker="o", ms=6, label="Higher wrist height y (shoulder widths)")
+    l2 = ax2.plot(win_t, p_clap, color=C1, lw=2.2, marker="s", ms=6, label="Predicted P(Clap)")
+    ax.axhline(-0.45, color=INK2, ls=":", lw=1.0)
+    ax2.annotate("Hands drop -> P(Clap) jumps to 80%!", xy=(win_t[-1], p_clap[-1]),
+                 xytext=(0.55, 0.88), arrowprops=dict(arrowstyle="->", color=C1, lw=1.4),
+                 fontsize=8, fontweight="bold", color=C1)
+    ax.set_xlabel("Window start time (s) in test_clap_01_front")
+    ax.set_ylabel("Wrist height y (shoulder widths)", color=C2)
+    ax2.set_ylabel("Predicted P(Clap)", color=C1)
+    ax2.set_ylim(-0.05, 1.05)
+    ax2.spines["top"].set_visible(False)
+    lines = l1 + l2
+    ax.legend(lines, [l.get_label() for l in lines], loc="center left", fontsize=7.6)
+    ax.set_title("B. Lowering hands at 3.0s activates Clap (80%)", loc="left", fontsize=9.2)
+
+    fig.suptitle("Figure 7. Failure analysis #1: Seated webcam Clap triggers training's full-body vs. webcam wrist-height shortcut",
+                 x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.03)
+    save(fig, "fig7_failure_domain_shift.png")
+
+
+# ------------------------------------------------------------------ Fig 8: Failure Analysis #2 — Return-Stroke Reversal
+def fig8_return_stroke():
+    wrows = [r for r in rcsv(RES / "test_eval/test_predictions_window.csv") if r["model"] == "final_exp7"]
+    cases = [
+        ("test_sr_04_front", "PASS (Clip P(SR)=66%, Win 75%)"),
+        ("test_sr_05_oblique", "MISS (Win 67% OK, Clip avg P(SL)=52.5%)"),
+        ("test_sr_08_hard_oblique", "PASS Hard 55° (Clip P(SR)=84%, Win 100%)"),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(11.4, 3.3), sharey=True)
+    for ax, (stem, subtitle) in zip(axes, cases):
+        rs = [r for r in wrows if r["stem"] == stem]
+        t = [float(r["start_s"]) for r in rs]
+        psr = [float(r["p_Swipe-Right"]) for r in rs]
+        psl = [float(r["p_Swipe-Left"]) for r in rs]
+        ax.plot(t, psr, color=C3, lw=2.2, marker="o", ms=6, label="P(Swipe-Right) [GT]")
+        ax.plot(t, psl, color=C2, lw=1.8, ls="--", marker="x", ms=6, label="P(Swipe-Left)")
+        ax.axhline(0.5, color="#aaaaaa", ls=":", lw=1.0)
+        ax.set_xlabel("Window start (s)")
+        ax.set_ylim(-0.05, 1.08)
+        ax.set_title(f"{stem}\n{subtitle}", loc="left", fontsize=8.5)
+    axes[0].set_ylabel("Window probability")
+    axes[0].legend(loc="lower left", fontsize=7.5)
+    fig.suptitle("Figure 8. Failure analysis #2: Right-hand Swipe-Right succeeds even at 55°, but return strokes flip clip mean",
                  x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.04)
-    save(fig, "fig7_view.png")
+    save(fig, "fig8_handedness_return_stroke.png")
 
 
-# ------------------------------------------------------------------ fig 8 per-clip map
-def fig_clip_map(videos):
-    stems = [v["stem"] for v in videos]
-    A = np.zeros((len(stems), len(EXPS)))
-    wrong = np.zeros_like(A, dtype=bool)
-    for j, e in enumerate(EXPS):
-        P = {r["stem"]: r for r in rcsv(RES / e / "predictions_clip.csv")}
-        for i, s in enumerate(stems):
-            A[i, j] = float(P[s]["window_acc"])
-            wrong[i, j] = P[s]["correct"] == "0"
-    fig, ax = plt.subplots(figsize=(6.2, 10.5))
-    ax.imshow(A, cmap=BLUES, vmin=0, vmax=1, aspect="auto")
-    for i in range(len(stems)):
-        for j in range(len(EXPS)):
-            txt = f"{A[i, j]:.2f}" + ("  ✗" if wrong[i, j] else "")
-            ax.text(j, i, txt, ha="center", va="center", fontsize=6.8, color="white" if A[i, j] > 0.55 else INK)
-    ylab = [f"{v['stem'].rsplit('_', 1)[0] if '_yt_' not in v['stem'] else v['stem'][:v['stem'].index('_yt_') + 3]}"
-            f"  ·  {v['view'].replace('_', ' ')}°" for v in videos]
-    ax.set_yticks(range(len(stems)), ylab, fontsize=7)
-    ax.set_xticks(range(len(EXPS)), [EXP_LABEL[e].replace("\n", " ") for e in EXPS], fontsize=7.5)
-    ax.xaxis.tick_top()
-    ax.grid(False)
-    ax.tick_params(length=0)
-    for s in ax.spines.values():
-        s.set_visible(False)
-    for b in (11.5, 23.5):
-        ax.axhline(b, color="white", lw=3)
-    ax.set_title("Figure 8. Per-clip window accuracy (cell) and wrong clip-level prediction (✗)\n"
-                 "rows: Hand-Wave 1–12, Pick-Up 13–24, Sit-to-Stand 25–36", loc="left", fontsize=9, pad=28)
-    save(fig, "fig8_clip_map.png")
-    NUM["wrong_clips"] = {e: [s for i, s in enumerate(stems) if wrong[i, j]] for j, e in enumerate(EXPS)}
-
-
-# ------------------------------------------------------------------ fig 9 failure analysis
-def fig_failures(videos):
-    pred3 = {r["stem"]: r for r in rcsv(RES / "exp3" / "predictions_clip.csv")}
-    pts = []
-    for v in videos:
-        if v["class"] == "Hand-Wave":
-            continue
-        s = np.load(ROOT / f"data/processed/r30/{v['class']}/{v['stem']}.npy").astype(float)
-        knee = np.degrees(np.minimum(_angle(s[:, L_HIP], s[:, L_KN], s[:, L_AN]), _angle(s[:, R_HIP], s[:, R_KN], s[:, R_AN])))
-        tr = (s[:, L_SH] + s[:, R_SH]) / 2 - (s[:, L_HIP] + s[:, R_HIP]) / 2
-        lean = np.degrees(np.arccos(np.clip(tr[:, 1] / np.linalg.norm(tr, axis=1), -1, 1)))
-        torso = np.linalg.norm(tr, axis=1).mean()
-        foot = np.minimum(s[:, L_AN, 1], s[:, R_AN, 1])
-        wr = np.minimum(s[:, L_WR, 1], s[:, R_WR, 1])
-        pts.append(dict(stem=v["stem"], cls=v["class"], knee=knee.min(), lean=lean.max(),
-                        wrist=((wr - foot) / torso).min(), wrong=pred3[v["stem"]]["correct"] == "0"))
-    NUM["kinematics"] = [{k: (round(float(val), 2) if isinstance(val, (float, np.floating)) else val) for k, val in p.items()} for p in pts]
-
-    W3 = rcsv(RES / "exp3" / "predictions_window.csv")
-    conf_ok = [max(float(r[f"p_{c}"]) for c in CLASSES) for r in W3 if r["correct"] == "1"]
-    conf_bad = [max(float(r[f"p_{c}"]) for c in CLASSES) for r in W3 if r["correct"] == "0"]
-    NUM["confidence_exp3"] = {"correct_mean": round(float(np.mean(conf_ok)), 3), "wrong_mean": round(float(np.mean(conf_bad)), 3),
-                              "n_correct": len(conf_ok), "n_wrong": len(conf_bad),
-                              "wrong_above_0.8": round(float(np.mean(np.array(conf_bad) > 0.8)), 3),
-                              "correct_above_0.8": round(float(np.mean(np.array(conf_ok) > 0.8)), 3)}
-
-    fig = plt.figure(figsize=(12, 7.2))
-    gs = fig.add_gridspec(2, 2, height_ratios=[1, 0.9], hspace=0.45, wspace=0.25)
-    for k, (ykey, ylab) in enumerate((("lean", "max trunk lean (°)"), ("wrist", "lowest wrist height above feet (torso lengths)"))):
-        ax = fig.add_subplot(gs[0, k])
-        for c in ("Pick-Up", "Sit-to-Stand"):
-            P = [p for p in pts if p["cls"] == c]
-            ax.scatter([p["knee"] for p in P], [p[ykey] for p in P], s=42, color=CLASS_COLOR[c], edgecolor="white",
-                       linewidths=1.2, label=c, zorder=3)
-        for p in pts:
-            if p["wrong"]:
-                ax.scatter(p["knee"], p[ykey], s=150, facecolor="none", edgecolor=INK, linewidths=1.2, zorder=4)
-                off = LABEL_OFFSET.get((ykey, p["stem"][:9]), (8, 6))
-                label = p["stem"].split("_")[0] + "_" + p["stem"].split("_")[1] + " ✗"
-                if isinstance(off, str):          # fixed position in data coordinates, joined by a thin leader line
-                    ax.annotate(label, (p["knee"], p[ykey]), xytext=eval(off[5:]), textcoords="data", fontsize=7.5,
-                                color=INK, arrowprops=dict(arrowstyle="-", color="#9c9c9c", lw=0.8, shrinkB=7))
-                else:
-                    ax.annotate(label, (p["knee"], p[ykey]), textcoords="offset points", xytext=off, fontsize=7.5,
-                                color=INK, ha="right" if off[0] < 0 else "left")
-        ax.set_xlabel("smallest knee angle in clip (°)  ← deeper bend")
-        ax.set_ylabel(ylab)
-        if k == 0:
-            ax.legend(loc="upper right")
-        ax.set_title(["Squat-style Pick-Up clips sit among Sit-to-Stand", "pickup_02 / pickup_03 never bring the hands low"][k],
-                     loc="left")
-
-    ax = fig.add_subplot(gs[1, 0])
-    for stem, color in (("pickup_01_yt_N2fS83qF4lA", C1), ("pickup_02_yt_4rc1aya3yW0", C2), ("pickup_03_yt_gkMW-hLJzhA", C3)):
-        R = [r for r in W3 if r["stem"] == stem]
-        t = [float(r["start_s"]) + 0.5 for r in R]
-        p = [float(r["p_Pick-Up"]) for r in R]
-        ax.plot(t, p, color=color, lw=2, marker="o", ms=4, label=stem.rsplit("_", 1)[0])
-    ax.axhline(1 / 3, color="#bdbdbd", lw=1)
-    ax.text(0.02, 1 / 3 + 0.02, "chance", transform=ax.get_yaxis_transform(), fontsize=7, color=INK2)
-    ax.set_ylim(-0.03, 1.03)
-    ax.set_xlabel("window centre (s)")
-    ax.set_ylabel("P(Pick-Up), Exp 3")
-    ax.legend(loc="upper right")
-    ax.set_title("Failing YouTube Pick-Up clips over time (true class = Pick-Up)", loc="left")
-
-    ax = fig.add_subplot(gs[1, 1])
-    bins = np.linspace(1 / 3, 1, 11)
-    ax.hist([conf_ok, conf_bad], bins=bins, color=[C1, C2], label=[f"correct windows (n={len(conf_ok)})", f"wrong windows (n={len(conf_bad)})"],
-            rwidth=0.85)
-    ax.set_xlabel("confidence = max class probability (Exp 3, out-of-fold)")
-    ax.set_ylabel("windows")
-    ax.legend(loc="upper left")
-    ax.set_title("Many wrong windows are still confident", loc="left")
-    fig.suptitle("Figure 9. Failure analysis of the final model", x=0.01, ha="left", fontsize=10, fontweight="bold", y=0.98)
-    save(fig, "fig9_failures.png")
-
-    # transitions
-    tr = {}
-    for a, b in zip(EXPS, EXPS[1:]):
-        A = {r["stem"]: r["correct"] for r in rcsv(RES / a / "predictions_clip.csv")}
-        B = {r["stem"]: r["correct"] for r in rcsv(RES / b / "predictions_clip.csv")}
-        tr[f"{a}->{b}"] = {"fixed": [s for s in A if A[s] == "0" and B[s] == "1"],
-                           "broken": [s for s in A if A[s] == "1" and B[s] == "0"]}
-    NUM["clip_transitions"] = tr
+# ------------------------------------------------------------------ Write 4-element experiments.md
+def write_experiments_md():
+    M = {e: metrics(e) for e in EXPS}
+    rows = [
+        ("exp0", "제공 베이스라인 성능 확인 필요 (프레임레이트 `15/25 fps` 혼재, `33`관절 `99`차원)",
+         "Baseline: `raw` fps, `30×99`, `ActionMLP` (`388K` params)",
+         f"Win F1 `{M['exp0']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp0']['metrics']['window_macro_f1']['std']:.3f}`, Clip `{M['exp0']['metrics']['clip_acc']['mean']:.3f}` (상반신 웹캠 `68.8%`)",
+         "전신(`96.9%`)과 상반신 웹캠(`68.8%`) 격차가 28%p에 달하며, `15 fps` 30프레임=`2.0s`라 `30 fps` 웹캠과 시간 축 불일치 → `30 Hz` 통일 필요"),
+        ("exp1", "소스별 FPS 차이(`15/25 fps` vs 테스트 `30 fps`) 및 클래스별 윈도우 수 불균형(`[45,21,21]`)",
+         "`raw → r30` (`30 Hz` PTS 리샘플링, `1.0 s` 윈도우 통일)",
+         f"Win F1 `{M['exp1']['metrics']['window_macro_f1']['mean']:.3f}` (`-0.069`), Clip `{M['exp1']['metrics']['clip_acc']['mean']:.3f}` (웹캠 `62.5%`, `SL→SR` `20`건)",
+         "기각 아닌 필수 전처리 진단: `1.0 s` 분할 시 상반신 영상의 화면 밖 하체(`23~32`) 가상 좌표 노이즈가 노출됨 → 하체 제거 + 어깨 기준 정규화 필요"),
+        ("exp2", "`r30`에서 화면 밖 골반 원점·하체 가상 좌표로 인해 상반신 웹캠 정확도 `62.5%`로 저하",
+         "`xyz(30×99) → upper_norm(30×36)` (상반신 `12`관절 `11..22`, 어깨 중심·어깨너비 스케일·yaw 정렬)",
+         f"Win F1 `{M['exp2']['metrics']['window_macro_f1']['mean']:.3f}` (`+0.112`), Clip `{M['exp2']['metrics']['clip_acc']['mean']:.3f}` (전신 `100%`, 웹캠 `87.5%`)",
+         "프레이밍 노이즈 제거로 대폭 개선; 그러나 Flatten `ActionMLP`(`147K`)는 시간 이동 불변성이 없고 과적합 여지(`gap 0.073`) → 1D Temporal CNN 전환"),
+        ("exp3", "Flatten MLP(`147K`)의 시간축 위치 의존 및 파라미터 비효율 완화",
+         "`ActionMLP → 1D Temporal CNN (GAP)` (`32.6K` params)",
+         f"Win F1 `{M['exp3']['metrics']['window_macro_f1']['mean']:.3f}` (`-0.021`), Clip `{M['exp3']['metrics']['clip_acc']['mean']:.3f}` (오류 `3/3`건 전부 `SL↔SR`)",
+         "핵심 구조 진단: `Clap` F1은 `0.983`으로 상승하고 `Swipe↔Clap` 오류가 사라졌으나, `GAP(1)`가 시작→종료 시간 순서를 평균 내어 좌우 스와이프 방향성 손실"),
+        ("exp4", "`Exp 3`의 잔여 클립 오류 100%(`3/3`)가 `GAP`의 시간 순서 소실로 인한 `SL↔SR` 반전",
+         "아키텍처 수정: `GAP(1) → Temporal Pyramid Pooling (1+2 bins)` (`+384` params만 추가)",
+         f"Win F1 `{M['exp4']['metrics']['window_macro_f1']['mean']:.3f}` (`+0.028`), Clip `{M['exp4']['metrics']['clip_acc']['mean']:.3f}` (웹캠 `93.8%`, `gap 0.051`)",
+         "단 `384`개 파라미터 추가로 `Exp 2`/`Exp 3`를 모두 상회하며 시간 순서 복원 입증 → 방향성 신호를 더 직접 주기 위해 1차 속도 `Δp` 추가"),
+        ("exp5", "짧은 `1.0 s` 윈도우 중간 구간에서 절대 위치만으로 좌/우 스와이프 경계(`6`건) 잔존",
+         "특징 물리량 추가: `upper_norm(30×36) → upper_vel(30×72)` (위치 + 1차 프레임 차분 `Δp`)",
+         f"Win F1 `{M['exp5']['metrics']['window_macro_f1']['mean']:.3f}` (`+0.011`), Clip `{M['exp5']['metrics']['clip_acc']['mean']:.3f}` (seed std `0.020→0.016`)",
+         "부호 있는 손목 속도(`Δx<0` vs `Δx>0`)가 모든 프레임에서 방향 대비를 제공; 단 학습셋 스와이프 100%가 왼손(`L_WR`) 편향 → 오른손 일반화 필요"),
+        ("exp6", "학습셋 `Swipe` 100%가 `L_WR` 편향 → 실제 웹캠 사용자의 오른손(`R_WR`) 스와이프 일반화 불가",
+         "도메인 특화 증강: 학습 fold 한정 좌우 미러 + 방향 라벨 스왑 (`Swipe-Left ↔ Swipe-Right`, `Clap` 유지)",
+         f"Win F1 `{M['exp6']['metrics']['window_macro_f1']['mean']:.3f}`, Clip `{M['exp6']['metrics']['clip_acc']['mean']:.3f}`, **웹캠 `100.0%`**, `gap 0.049`(최소)",
+         "웹캠 정확도 `100%` 달성 및 양손 불변성 확보; 단 2배 데이터·양손 표현 학습 중 고정 LR(`1e-3`)로 말기 진동 → 학습률 스케줄 안정화 필요"),
+        ("exp7", "`Exp 6`의 2배 증강 데이터에서 고정 LR 말기 진동 및 seed 편차(`±0.014`) 해소",
+         "하이퍼파라미터 안정화: 고정 `Adam(1e-3) → CosineAnnealingLR(1e-3 → 0)`",
+         f"**Win F1 `{M['exp7']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp7']['metrics']['window_macro_f1']['std']:.3f}`**, **Clip `{M['exp7']['metrics']['clip_acc']['mean']:.3f}`**, 웹캠 **`100.0%`**",
+         "**최종 모델 동결 (`final_model.pth`)**: 베이스라인 대비 Win F1 `+0.062`, Clip `+0.097`, seed std `-55%`, 파라미터 **8.7배 축소(`44.5K`)**"),
+    ]
+    lines = [
+        "# Causal Experiment Log (5-Fold Person-Level CV × 3 Seeds)",
+        "",
+        "| Exp | 1. 진단 (Diagnosis) | 2. 바꾼 것 (1가지) | 3. 결과 (5-Fold CV) | 4. 해석 및 다음 단계 |",
+        "|---|---|---|---|---|",
+    ]
+    for e, d, c, r, i in rows:
+        lines.append(f"| **{e}** | {d} | {c} | {r} | {i} |")
+    (RES / "experiments.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("  wrote results/experiments.md")
 
 
 def main():
-    FIG.mkdir(parents=True, exist_ok=True)
-    videos = rcsv(ROOT / "data/dataset/videos.csv")
-    fig_dataset(videos)
-    fig_progression()
-    fig_overfit()
-    fig_per_class()
-    fig_confusion()
-    fig_framerate()
-    fig_view(videos)
-    fig_clip_map(videos)
-    fig_failures(videos)
+    fig1_dataset()
+    fig2_progression()
+    fig3_overfitting()
+    fig4_per_class()
+    fig5_cv_confusion()
+    fig6_test_comparison()
+    fig7_failure_domain_shift()
+    fig8_return_stroke()
+    write_experiments_md()
     with open(FIG / "analysis_numbers.json", "w", encoding="utf-8") as f:
-        json.dump(NUM, f, indent=1, ensure_ascii=False)
-    print("  wrote analysis_numbers.json")
+        json.dump(NUM, f, indent=2, ensure_ascii=False)
+    print("Done! All 8 figures + analysis_numbers.json + experiments.md generated.")
 
 
 if __name__ == "__main__":

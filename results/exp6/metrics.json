@@ -1,0 +1,155 @@
+{
+  "experiment": "exp6",
+  "config": {
+    "base": "exp5",
+    "variant": "r30",
+    "feature": "upper_vel",
+    "model": "cnn_tpp",
+    "flip": "swap",
+    "change": "Augmentation: horizontal mirror + directional label swap (Swipe-Left <-> Swipe-Right) on train folds"
+  },
+  "n_windows": 179,
+  "n_clips": 48,
+  "input_shape": [
+    30,
+    72
+  ],
+  "metrics": {
+    "window_acc": {
+      "mean": 0.9162011173184358,
+      "std": 0.013684300239012154
+    },
+    "window_macro_f1": {
+      "mean": 0.911408991908873,
+      "std": 0.013680203754774144
+    },
+    "clip_acc": {
+      "mean": 0.9513888888888888,
+      "std": 0.025983731852596822
+    },
+    "clip_macro_f1": {
+      "mean": 0.9517510653658662,
+      "std": 0.025483955915252
+    },
+    "train_acc": {
+      "mean": 0.9650396591785269,
+      "std": 0.007196732759818197
+    },
+    "gap_train_minus_val": 0.04883854186009107,
+    "per_class_f1": {
+      "Clap": 0.978,
+      "Swipe-Left": 0.8744,
+      "Swipe-Right": 0.8818
+    }
+  },
+  "per_seed": [
+    {
+      "window_acc": 0.9329608938547486,
+      "window_macro_f1": 0.9286350414536321,
+      "clip_acc": 0.9791666666666666,
+      "clip_macro_f1": 0.9791463017269469,
+      "train_acc": 0.95932587838844,
+      "per_class_f1": [
+        0.9855072463768116,
+        0.9038461538461539,
+        0.896551724137931
+      ]
+    },
+    {
+      "window_acc": 0.9162011173184358,
+      "window_macro_f1": 0.910422852147383,
+      "clip_acc": 0.9583333333333334,
+      "clip_macro_f1": 0.9583333333333334,
+      "train_acc": 0.9606024440467437,
+      "per_class_f1": [
+        0.9855072463768116,
+        0.8672566371681416,
+        0.8785046728971962
+      ]
+    },
+    {
+      "window_acc": 0.8994413407821229,
+      "window_macro_f1": 0.8951690821256038,
+      "clip_acc": 0.9166666666666666,
+      "clip_macro_f1": 0.9177735610373182,
+      "train_acc": 0.9751906551003973,
+      "per_class_f1": [
+        0.9629629629629629,
+        0.8521739130434782,
+        0.8703703703703703
+      ]
+    }
+  ],
+  "diagnostics": {
+    "clip_acc_by_source": {
+      "KTH Action DB": {
+        "clips": 8,
+        "clip_acc": 1.0
+      },
+      "Smart-TV Gesture (imsparsh)": {
+        "clips": 16,
+        "clip_acc": 1.0
+      },
+      "UTD-MHAD": {
+        "clips": 24,
+        "clip_acc": 1.0
+      }
+    },
+    "clip_acc_by_view": {
+      "front_0": {
+        "clips": 48,
+        "clip_acc": 1.0
+      }
+    },
+    "clip_acc_by_framing": {
+      "full_body": {
+        "clips": 32,
+        "clip_acc": 1.0
+      },
+      "upper_body": {
+        "clips": 16,
+        "clip_acc": 1.0
+      }
+    },
+    "confusion_window": [
+      [
+        68,
+        1,
+        1
+      ],
+      [
+        0,
+        50,
+        5
+      ],
+      [
+        0,
+        4,
+        50
+      ]
+    ],
+    "confusion_clip": [
+      [
+        16,
+        0,
+        0
+      ],
+      [
+        0,
+        16,
+        0
+      ],
+      [
+        0,
+        0,
+        16
+      ]
+    ],
+    "classes": [
+      "Clap",
+      "Swipe-Left",
+      "Swipe-Right"
+    ],
+    "most_confused_window": "Swipe-Left -> Swipe-Right (5 windows)"
+  }
+}

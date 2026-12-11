@@ -1,37 +1,49 @@
-stem,class,source,view,fps,group_id,fold,n_windows,window_acc,pred,correct,p_Hand-Wave,p_Pick-Up,p_Sit-to-Stand
-handwave_01_yt_tg6DkqMkNio,Hand-Wave,YouTube Shorts,front_0,59.94,YT_KPOPIT,1,10,1.0,Hand-Wave,1,0.961,0.019,0.02
-handwave_02_utd_s1,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s1,0,5,1.0,Hand-Wave,1,0.968,0.025,0.007
-handwave_03_utd_s2,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s2,1,5,1.0,Hand-Wave,1,0.968,0.011,0.021
-handwave_04_utd_s3,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s3,0,5,1.0,Hand-Wave,1,0.957,0.022,0.021
-handwave_05_utd_s4,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s4,2,5,1.0,Hand-Wave,1,0.98,0.009,0.011
-handwave_06_utd_s5,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s5,3,7,0.857,Hand-Wave,1,0.867,0.042,0.091
-handwave_07_utd_s6,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s6,4,7,0.857,Hand-Wave,1,0.754,0.008,0.237
-handwave_08_utd_s7,Hand-Wave,UTD-MHAD,front_0,15.0,UTD_s7,0,4,1.0,Hand-Wave,1,0.895,0.06,0.045
-handwave_09_weiz_daria,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_daria,0,5,1.0,Hand-Wave,1,0.997,0.002,0.001
-handwave_10_weiz_ira,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_ira,1,7,1.0,Hand-Wave,1,0.999,0.001,0.001
-handwave_11_weiz_moshe,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_moshe,2,3,1.0,Hand-Wave,1,0.999,0.0,0.0
-handwave_12_weiz_shahar,Hand-Wave,Weizmann Action DB,front_0,25.0,WEIZ_shahar,0,3,1.0,Hand-Wave,1,0.986,0.01,0.004
-pickup_01_yt_N2fS83qF4lA,Pick-Up,YouTube Shorts,side_90,30.0,YT_SCUHS,4,4,0.0,Sit-to-Stand,0,0.002,0.187,0.811
-pickup_02_yt_4rc1aya3yW0,Pick-Up,YouTube Shorts,side_90,29.97,YT_JavierCarlin,3,20,0.35,Sit-to-Stand,0,0.02,0.432,0.548
-pickup_03_yt_gkMW-hLJzhA,Pick-Up,YouTube,oblique_30,30.0,YT_ElaineSwann,4,9,0.0,Sit-to-Stand,0,0.396,0.026,0.578
-pickup_04_weiz_eli,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_eli,1,4,1.0,Pick-Up,1,0.029,0.893,0.079
-pickup_05_weiz_ido,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_ido,3,4,1.0,Pick-Up,1,0.002,0.996,0.002
-pickup_06_weiz_ira,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_ira,1,6,0.667,Pick-Up,1,0.072,0.664,0.264
-pickup_07_weiz_lena,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_lena,2,3,1.0,Pick-Up,1,0.001,0.988,0.01
-pickup_08_weiz_lyova,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_lyova,1,4,1.0,Pick-Up,1,0.007,0.96,0.033
-pickup_09_weiz_moshe,Pick-Up,Weizmann Action DB,side_90,25.0,WEIZ_moshe,2,3,1.0,Pick-Up,1,0.0,0.922,0.078
-pickup_10_utd_s1,Pick-Up,UTD-MHAD,front_0,15.0,UTD_s1,0,4,1.0,Pick-Up,1,0.084,0.837,0.079
-pickup_11_utd_s6,Pick-Up,UTD-MHAD,front_0,15.0,UTD_s6,4,4,0.5,Pick-Up,1,0.128,0.601,0.271
-pickup_12_utd_s8,Pick-Up,UTD-MHAD,front_0,15.0,UTD_s8,4,6,0.5,Hand-Wave,0,0.454,0.431,0.115
-sittostand_01_yt_t9VcbcNEW4E,Sit-to-Stand,YouTube Shorts,side_90,30.0,YT_OneStepPT,4,20,0.8,Sit-to-Stand,1,0.246,0.11,0.644
-sittostand_02_yt_aB1LniT-Ns0,Sit-to-Stand,YouTube,front_0,30.0,YT_GangseoHealth,0,10,1.0,Sit-to-Stand,1,0.085,0.189,0.726
-sittostand_03_yt_9FwV5CKn9-Y,Sit-to-Stand,YouTube,side_90,30.0,YT_BanffSportMed,2,11,0.636,Sit-to-Stand,1,0.056,0.218,0.726
-sittostand_04_yt_HhD9BwZ_75U,Sit-to-Stand,YouTube Shorts,oblique_45,25.0,YT_PersonalizedOrtho,2,17,0.882,Sit-to-Stand,1,0.156,0.141,0.703
-sittostand_05_utd_s1,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s1,0,5,1.0,Sit-to-Stand,1,0.078,0.038,0.885
-sittostand_06_utd_s2,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s2,1,4,1.0,Sit-to-Stand,1,0.079,0.03,0.892
-sittostand_07_utd_s3,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s3,0,4,0.75,Sit-to-Stand,1,0.131,0.062,0.807
-sittostand_08_utd_s4,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s4,2,4,1.0,Sit-to-Stand,1,0.037,0.021,0.942
-sittostand_09_utd_s5,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s5,3,4,1.0,Sit-to-Stand,1,0.053,0.021,0.926
-sittostand_10_utd_s6,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s6,4,4,1.0,Sit-to-Stand,1,0.005,0.012,0.983
-sittostand_11_utd_s7,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s7,0,4,1.0,Sit-to-Stand,1,0.042,0.018,0.941
-sittostand_12_utd_s8,Sit-to-Stand,UTD-MHAD,front_0,15.0,UTD_s8,4,5,1.0,Sit-to-Stand,1,0.015,0.04,0.945
+stem,class,source,view,fps,group_id,fold,n_windows,window_acc,pred,correct,p_Clap,p_Swipe-Left,p_Swipe-Right
+clap_01_utd_s1,Clap,UTD-MHAD,front_0,15.0,UTD_s1,0,4,1.0,Clap,1,0.99,0.007,0.003
+clap_02_utd_s2,Clap,UTD-MHAD,front_0,15.0,UTD_s2,2,4,1.0,Clap,1,0.993,0.001,0.006
+clap_03_utd_s3,Clap,UTD-MHAD,front_0,15.0,UTD_s3,3,4,1.0,Clap,1,0.974,0.007,0.018
+clap_04_utd_s4,Clap,UTD-MHAD,front_0,15.0,UTD_s4,0,4,1.0,Clap,1,0.99,0.007,0.004
+clap_05_utd_s5,Clap,UTD-MHAD,front_0,15.0,UTD_s5,1,4,1.0,Clap,1,0.91,0.037,0.053
+clap_06_utd_s6,Clap,UTD-MHAD,front_0,15.0,UTD_s6,1,7,0.714,Clap,1,0.762,0.119,0.119
+clap_07_utd_s7,Clap,UTD-MHAD,front_0,15.0,UTD_s7,3,5,1.0,Clap,1,0.994,0.002,0.005
+clap_08_utd_s8,Clap,UTD-MHAD,front_0,15.0,UTD_s8,2,6,1.0,Clap,1,0.933,0.025,0.042
+clap_09_kth_p01,Clap,KTH Action DB,front_0,25.0,KTH_p01,1,4,1.0,Clap,1,0.989,0.009,0.002
+clap_10_kth_p02,Clap,KTH Action DB,front_0,25.0,KTH_p02,2,4,1.0,Clap,1,0.902,0.009,0.089
+clap_11_kth_p03,Clap,KTH Action DB,front_0,25.0,KTH_p03,4,4,1.0,Clap,1,0.995,0.005,0.0
+clap_12_kth_p04,Clap,KTH Action DB,front_0,25.0,KTH_p04,3,4,1.0,Clap,1,0.931,0.002,0.067
+clap_13_kth_p05,Clap,KTH Action DB,front_0,25.0,KTH_p05,0,4,1.0,Clap,1,0.999,0.0,0.0
+clap_14_kth_p06,Clap,KTH Action DB,front_0,25.0,KTH_p06,4,4,1.0,Clap,1,1.0,0.0,0.0
+clap_15_kth_p07,Clap,KTH Action DB,front_0,25.0,KTH_p07,4,4,1.0,Clap,1,0.995,0.005,0.0
+clap_16_kth_p08,Clap,KTH Action DB,front_0,25.0,KTH_p08,1,4,1.0,Clap,1,0.996,0.003,0.001
+swipeleft_01_utd_s1,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s1,0,4,1.0,Swipe-Left,1,0.029,0.916,0.055
+swipeleft_02_utd_s2,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s2,2,4,1.0,Swipe-Left,1,0.005,0.88,0.115
+swipeleft_03_utd_s3,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s3,3,4,1.0,Swipe-Left,1,0.019,0.893,0.088
+swipeleft_04_utd_s4,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s4,0,4,1.0,Swipe-Left,1,0.019,0.914,0.067
+swipeleft_05_utd_s5,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s5,1,6,0.833,Swipe-Left,1,0.034,0.787,0.178
+swipeleft_06_utd_s6,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s6,1,6,1.0,Swipe-Left,1,0.037,0.818,0.145
+swipeleft_07_utd_s7,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s7,3,5,1.0,Swipe-Left,1,0.04,0.909,0.051
+swipeleft_08_utd_s8,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s8,2,6,0.667,Swipe-Left,1,0.02,0.619,0.361
+swipeleft_09_im_0907_1535,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_0907_1535_same,4,2,1.0,Swipe-Left,1,0.009,0.959,0.031
+swipeleft_10_im_0907_1550,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1550,3,2,0.5,Swipe-Right,0,0.005,0.304,0.691
+swipeleft_11_im_0907_1615,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1615,0,2,1.0,Swipe-Left,1,0.01,0.649,0.341
+swipeleft_12_im_0907_1635,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1635,0,2,0.5,Swipe-Left,1,0.035,0.483,0.482
+swipeleft_13_im_0925_1725,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0925_1725,4,2,1.0,Swipe-Left,1,0.005,0.772,0.223
+swipeleft_14_im_0925_1745,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0925_1745,1,2,0.5,Swipe-Left,1,0.025,0.506,0.469
+swipeleft_15_im_0926_1645,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0926_1645,1,2,1.0,Swipe-Left,1,0.017,0.869,0.114
+swipeleft_16_im_0926_1714,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0926_1714,2,2,1.0,Swipe-Left,1,0.032,0.936,0.032
+swiperight_01_utd_s1,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s1,0,5,1.0,Swipe-Right,1,0.027,0.112,0.862
+swiperight_02_utd_s2,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s2,2,5,0.6,Swipe-Right,1,0.006,0.46,0.534
+swiperight_03_utd_s3,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s3,3,5,1.0,Swipe-Right,1,0.031,0.117,0.852
+swiperight_04_utd_s4,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s4,0,4,1.0,Swipe-Right,1,0.007,0.028,0.964
+swiperight_05_utd_s5,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s5,1,4,0.75,Swipe-Right,1,0.013,0.476,0.512
+swiperight_06_utd_s6,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s6,1,6,1.0,Swipe-Right,1,0.016,0.145,0.838
+swiperight_07_utd_s7,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s7,3,4,1.0,Swipe-Right,1,0.006,0.027,0.967
+swiperight_08_utd_s8,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s8,2,5,1.0,Swipe-Right,1,0.014,0.077,0.909
+swiperight_09_im_0907_1535,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1535,2,2,1.0,Swipe-Right,1,0.162,0.19,0.648
+swiperight_10_im_0907_1550,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1550,0,2,1.0,Swipe-Right,1,0.003,0.007,0.99
+swiperight_11_im_0907_1615,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1615,1,2,1.0,Swipe-Right,1,0.004,0.236,0.76
+swiperight_12_im_0907_1635,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1635,3,2,0.5,Swipe-Left,0,0.022,0.521,0.457
+swiperight_13_im_0926_1714,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0926_1714,4,2,1.0,Swipe-Right,1,0.069,0.393,0.538
+swiperight_14_im_0907_1541,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_0907_1535_same,4,2,0.0,Swipe-Left,0,0.016,0.709,0.275
+swiperight_15_im_0907_1621,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1621,2,2,1.0,Swipe-Right,1,0.0,0.001,0.999
+swiperight_16_im_0907_1641,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1641,3,2,1.0,Swipe-Right,1,0.006,0.189,0.804

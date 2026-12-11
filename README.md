@@ -1,93 +1,138 @@
-# Indoor Action Recognition from 3D Pose (Sit-to-Stand / Pick-Up / Hand-Wave)
+# Touchless Presentation & Media Gesture Controller from 3D Pose (`Clap` / `Swipe-Left` / `Swipe-Right`)
 
-MediaPipe BlazePose 3D keypoint로 실내 일상 동작 3가지를 분류합니다. 제공된 베이스라인 MLP(`ActionMLP`)에서 출발합니다.
+MediaPipe BlazePose 3D 키포인트(`pose_world_landmarks`)로 비접촉 발표·미디어 제어용 상반신 제스처 3종을 분류합니다. 제공된 베이스라인 `ActionMLP`에서 출발해 시간축 정규화(`30 Hz`), 상반신 어깨 기준 좌표계(`upper_norm`), 1D Temporal CNN + Temporal Pyramid Pooling(`TPP`), 1차 관절 속도(`Δp`), 방향성 라벨 스왑 미러 증강(`SL↔SR`), `CosineAnnealingLR`까지 **1회 1요소 인과 실험(`Exp 0 → Exp 7`)**을 수행했습니다.
 
-| Class (folder) | 동작 | 정답 구간 기준 |
+| Class (Folder) | 제스처 역할 | 동작 정의 (카메라/시청자 화면 기준) |
 |---|---|---|
-| `Sit-to-Stand` | 의자에서 일어나기 | 착석 상태에서 엉덩이가 좌면에서 떨어져 무릎·고관절이 펴질 때까지 |
-| `Pick-Up` | 바닥 물건 줍기 | 선 자세에서 손이 무릎 아래(바닥) 높이까지 내려갔다가 상체를 세워 복귀할 때까지 |
-| `Hand-Wave` | 서서 한 손 흔들기 | 선 자세에서 손을 어깨 높이 이상 들어 좌우로 2회 이상 흔드는 구간 |
+| `Clap` (`0`) | 재생·일시정지 / 확인 | 가슴 앞에서 양손을 마주쳐 박수 치는 동작 |
+| `Swipe-Left` (`1`) | 이전 슬라이드 / 이전 곡 | 한 손이 화면 **오른쪽 → 왼쪽(`Δx < 0`)**으로 수평 이동하는 동작 |
+| `Swipe-Right` (`2`) | 다음 슬라이드 / 다음 곡 | 한 손이 화면 **왼쪽 → 오른쪽(`Δx > 0`)**으로 수평 이동하는 동작 |
 
-라벨 번호는 `p2_create_dataset.py`가 폴더 이름순으로 붙이고 `data/dataset/labels.json`에 저장합니다.
+라벨 번호는 `p2_create_dataset.py`가 폴더 이름 알파벳순으로 부여하고 `data/dataset/labels.json`에 저장합니다.
 
-## 1. Environment
-Python 3.10
+---
+
+## 1. Environment (Python Version & Package Installation)
+
+- **Python**: `3.10` (`3.10.22` 검증 완료)
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## 2. Training
-영상은 저장소에 없으므로 keypoint부터 다시 실행합니다. 프로젝트 루트에서 아래 순서로 실행합니다. **p1_2 → p2 → p3 → p4**
+---
+
+## 2. Training & Reproducibility (`p1_2 → p2 → p3 → p4`)
+
+원본 영상과 데모 영상은 제출 규정에 따라 저장소에 포함하지 않으며, 추출된 3D 키포인트(`.npz`)부터 전체 파이프라인을 재현할 수 있습니다. 프로젝트 루트에서 아래 순서대로 실행합니다.
 
 ```bash
-python scripts/p1_2_post_processing.py   # keypoint → data/processed/{raw, r30, r30_post}  (r30 = PTS 기준 30 Hz 리샘플링)
-python scripts/p2_create_dataset.py      # 사람(group_id) 단위 5-fold 분할 + 30프레임 윈도우 → data/dataset/
-python scripts/p3_train_mlp.py --exp all # Exp 0~3 학습·평가 → results/, checkpoints/  (CPU 약 5분)
-python scripts/analyze_results.py        # 분석 그래프 → results/figures/  (선택)
+# 1) 30 Hz PTS 리샘플링 및 후처리 (data/raw_keypoints -> data/processed/{raw, r30, r30_post})
+python scripts/p1_2_post_processing.py
+
+# 2) 피험자(group_id) 단위 5-fold 분할 + 30프레임 슬라이딩 윈도우 생성 (data/dataset/)
+python scripts/p2_create_dataset.py
+
+# 3) 인과 실험 체인 Exp 0~7 전체 학습·평가 (results/, checkpoints/, CPU 약 5분)
+python scripts/p3_train_mlp.py --exp all
+
+# 4) 동결된 최종 모델(Exp 7) vs 베이스라인(Exp 0) 독립 테스트셋 1회 평가 (results/test_eval/)
+python scripts/p4_predict.py --eval-test
+
+# 5) 분석 그래프 8종 및 실험 요약 문서 재생성 (results/figures/, results/experiments.md)
+python scripts/analyze_results.py
 ```
 
-- 실험 하나만 돌리려면 `--exp exp3`처럼 지정합니다.
-- 평가 방식: 모든 실험이 같은 사람 단위 5-fold 교차검증을 쓰고, seed 3개 평균 ± 표준편차로 보고합니다. 같은 사람이 학습과 검증에 동시에 들어가지 않습니다.
-- 학습 설정은 제공 베이스라인 그대로입니다 (Adam 0.001, batch 16, 30 epochs).
-- 위 명령을 두 번 실행해 같은 수치가 나오는 것을 확인했습니다.
-- 원본 영상이 있으면 `data/raw_videos/<Class>/*.mp4`에 두고 `python scripts/p1_create_raw_keypoints.py`로 keypoint를 다시 추출할 수 있습니다.
+- 단일 실험만 실행하려면 `python scripts/p3_train_mlp.py --exp exp7`처럼 지정할 수 있습니다.
+- 모든 실험은 동일 피험자(`31`개 `group_id`)가 학습과 검증에 겹치지 않는 `StratifiedGroupKFold(n_splits=5, seed=42)` × `3`개 시드(`0, 1, 2`) 평균 ± 표준편차로 평가합니다.
+- 원본 영상이 로컬 `data/raw_videos/<Class>/*.mp4`에 있는 경우 `python scripts/p1_create_raw_keypoints.py`로 키포인트를 처음부터 재추출할 수 있습니다.
 
-## 3. Demo
-직접 촬영한 테스트 영상의 keypoint를 `data/test_keypoints/<Class>/`에 두고 실행합니다. 이 영상은 학습·검증에 쓰지 않습니다.
+---
+
+## 3. Demo & Inference
+
+독립 테스트 키포인트(`.npz`)에 대한 단일 추론 및 Viser 3D 시각화:
 
 ```bash
-python scripts/p4_predict.py --input data/test_keypoints/<Class>/<file>.npz
+# 단일 클립 추론 (터미널 확률 출력 + Viser 3D 뷰어)
+python scripts/p4_predict.py --input data/test_keypoints/Swipe-Left/test_sl_04_oblique.npz
+
+# 터미널 출력만 확인 (Viser 없이)
+python scripts/p4_predict.py --input data/test_keypoints/Swipe-Left/test_sl_04_oblique.npz --no-viser
+
+# 베이스라인(Exp 0)과 비교 추론
+python scripts/p4_predict.py --input data/test_keypoints/Swipe-Right/test_sr_08_hard_oblique.npz --ckpt checkpoints/exp0.pth --no-viser
 ```
 
-- 기본 체크포인트는 `checkpoints/final_model.pth`(Exp 3)입니다. 베이스라인으로 돌리려면 `--ckpt checkpoints/exp0.pth`를 붙입니다.
-- 출력: 1초 윈도우별 예측과 확신도, 클립 전체 확률, 최종 예측 라벨
-- 터미널에 표시되는 Viser 주소에서 3D 포즈를 볼 수 있습니다. 출력만 보려면 `--no-viser`를 붙입니다.
+로컬에 테스트 원본 영상(`data/test_videos/<Class>/*.mp4`)이 있는 경우, 프라이버시 배경·얼굴 블러가 적용된 OpenCV 스켈레톤·확신도 오버레이 MP4를 렌더링할 수 있습니다 (`p1` 키포인트 추출과 `--eval-test` 정량 평가는 항상 블러 없는 원본에서 수행합니다):
 
-## 4. Results
-사람 단위 5-fold 교차검증, 36개 클립, seed 3개 평균 ± 표준편차입니다.
-- 진단 → 변경 → 결과 → 해석: [`results/experiments.md`](results/experiments.md)
-- 그래프를 포함한 상세 분석 (데이터 편중, 실험별 원인, 클립별 변화, 실패 분석, 한계): [`results/analysis.md`](results/analysis.md)
+```bash
+python scripts/p4_predict.py --build-demo --out outputs/demo_final.mp4 --blur-bg --blur-face
+```
 
-![Experiment progression](results/figures/fig2_progression.png)
+---
 
-| Exp | 바꾼 것 | 윈도우 macro-F1 | 클립 정확도 | 학습−검증 차이 |
-|---|---|---:|---:|---:|
-| Exp 0 (베이스라인) | 제공 `ActionMLP`, 원본 fps keypoint | 0.567 ± 0.002 | 0.806 ± 0.000 | 0.43 |
-| Exp 1 | 30 Hz 리샘플링 (윈도우 = 1.0초) | 0.672 ± 0.012 | 0.778 ± 0.023 | 0.32 |
-| Exp 2 | 몸 기준 좌표 (시점·체격 정규화) | 0.722 ± 0.017 | 0.898 ± 0.026 | 0.27 |
-| **Exp 3 (최종)** | 모델: 1D Temporal CNN | **0.779 ± 0.051** | **0.907 ± 0.035** | **0.19** |
+## 4. Results Summary
 
-- 가장 많이 헷갈리는 쌍: Pick-Up → Sit-to-Stand. 남은 오답은 주로 스쿼트식으로 줍는 YouTube Pick-Up 클립입니다.
-- 혼동 행렬: `results/exp3/confusion_matrix_window.png`, `results/exp3/confusion_matrix_clip.png`
-- 학습 곡선: `results/exp3/learning_curve.png`
+### 4-1. 5-Fold Person-Level CV (`48`개 학습 클립, `31`명 그룹 × `3` seeds)
 
-## Data
-- 학습 영상: 클래스당 12개, 총 36개. 모두 1인 전신 영상입니다.
-  - YouTube 영상
-  - UTD-MHAD: C. Chen, R. Jafari, N. Kehtarnavaz, "UTD-MHAD: A Multimodal Dataset for Human Action Recognition Utilizing a Depth Camera and a Wearable Inertial Sensor," ICIP 2015
-  - Weizmann Actions: L. Gorelick, M. Blank, E. Shechtman, M. Irani, R. Basri, "Actions as Space-Time Shapes," IEEE TPAMI 2007
-- 영상별 출처 URL, 인물 그룹(`group_id`), 촬영 각도, FPS는 `data/manifests/video_manifest.csv`에 있습니다.
-- 원본 영상과 데모 영상은 저장소에 올리지 않습니다. keypoint(`.npz`)만 포함합니다.
+![Causal experiment progression](results/figures/fig2_progression.png)
 
-## Structure
+| Exp | 변경 내용 (1회 1요소) | 입력 차원 | 파라미터 | Window Macro-F1 | Clip Acc | 상반신 웹캠(`imsparsh`) | Train−Val Gap |
+|---|---|---|---:|---:|---:|---:|---:|
+| `exp0` | 제공 베이스라인 (`raw`, `ActionMLP`) | `(30, 99)` | `388,739` | `0.860 ± 0.022` | `0.875 ± 0.017` | `68.8%` | `0.065` |
+| `exp1` | `30 Hz` PTS 리샘플링 (`1.0 s` 윈도우) | `(30, 99)` | `388,739` | `0.791 ± 0.015` | `0.840 ± 0.035` | `62.5%` | `0.082` |
+| `exp2` | 상반신 어깨 좌표 (`upper_norm`, 12관절) | `(30, 36)` | `146,819` | `0.903 ± 0.025` | `0.965 ± 0.020` | `87.5%` | `0.073` |
+| `exp3` | `ActionMLP → 1D Temporal CNN (GAP)` | `(30, 36)` | `32,579` | `0.882 ± 0.024` | `0.882 ± 0.026` | `81.2%` | `0.070` |
+| `exp4` | 아키텍처 수정: `GAP → TPP (1+2 bins)` | `(30, 36)` | `32,963` | `0.910 ± 0.020` | `0.938 ± 0.017` | `93.8%` | `0.051` |
+| `exp5` | 1차 관절 속도 `Δp` 추가 (`upper_vel`) | `(30, 72)` | `44,483` | `0.921 ± 0.016` | `0.951 ± 0.010` | `93.8%` | `0.053` |
+| `exp6` | 미러 + 방향 라벨 스왑 (`SL↔SR`, 학습 fold) | `(30, 72)` | `44,483` | `0.911 ± 0.014` | `0.951 ± 0.026` | `100.0%` | `0.049` |
+| **`exp7`** | **`CosineAnnealingLR` (최종 동결 모델)** | **`(30, 72)`** | **`44,483`** | **`0.922 ± 0.010`** | **`0.972 ± 0.026`** | **`100.0%`** | `0.054` |
+
+### 4-2. 독립 테스트셋 1회 평가 (`24`개 직접 촬영 웹캠 영상, `148`개 윈도우 — Zero-Leakage)
+
+| 모델 | Test Window Acc | Test Window Macro-F1 | Test Clip Acc | `Swipe-Left` (7) | `Swipe-Right` (8) | `Clap` (9) | `Oblique 55°` (2) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Baseline (`exp0.pth`)** | `37.2%` | `0.359` | `41.7%` (`10/24`) | `57%` (`4/7`) | `0%` (`0/8`) | `67%` (`6/9`) | `50%` (`1/2`) |
+| **Final (`final_model.pth` = `exp7`)** | **`54.0%`** | **`0.435`** | **`45.8%`** (`11/24`) | **`100%`** (`7/7`) | **`50%`** (`4/8`) | `0%` (`0/9`) | **`100%`** (`2/2`) |
+
+- 상세 인과 로그 (진단 → 변경 → 결과 → 해석): [`results/experiments.md`](results/experiments.md)
+- 정량 실패 원인 분석 (`Clap` 착석 손 높이 `y` 도메인 숏컷, `Swipe-Right` 오른손 전환 및 복귀 스트로크): [`results/analysis.md`](results/analysis.md)
+
+---
+
+## 5. Data Sources & Citations
+
+- **학습 데이터 (`48`개 클립, `data/manifests/video_manifest.csv`)**:
+  - **UTD-MHAD (`24`개)**: C. Chen, R. Jafari, N. Kehtarnavaz, *"UTD-MHAD: A Multimodal Dataset for Human Action Recognition Utilizing a Depth Camera and a Wearable Inertial Sensor,"* IEEE ICIP 2015. (`a1` Swipe-Left, `a2` Swipe-Right, `a4` Clap; `s1~s8`)
+  - **KTH Human Action Database (`8`개)**: C. Schuldt, I. Laptev, B. Caputo, *"Recognizing Human Actions: A Local SVM Approach,"* ICPR 2004. (`handclapping` indoor `d4`; `person01~08`)
+  - **Smart-TV Gesture Recognition Dataset (`16`개)**: `imsparsh/Gesture-Recognition-Dataset` (GitHub, `Left_Swipe` / `Right_Swipe`, 웹캠 상반신 1인 클립 선별 후 화면 방향 정렬)
+- **독립 테스트 데이터 (`24`개 클립, `data/manifests/test_manifest.csv`)**:
+  - `2026-12-11` MacBook 웹캠 직접 촬영 (정면 `0°` / 사선 `35°` / 급사선 `55°`, `data/test_keypoints/`에 3D 키포인트만 포함, 원본·데모 영상은 저장소 제외).
+
+---
+
+## 6. Repository Structure
+
 ```text
 ├── README.md
 ├── requirements.txt
 ├── scripts/
-│   ├── p1_create_raw_keypoints.py   # 영상 → MediaPipe 3D keypoint (.npz)
-│   ├── p1_2_post_processing.py      # 30 Hz 리샘플링, 후처리
-│   ├── p2_create_dataset.py         # 사람 단위 fold 분할 + 윈도우 생성
-│   ├── p3_train_mlp.py              # Exp 0~3 학습·평가 (ActionMLP, TemporalCNN)
-│   ├── p4_predict.py                # 테스트 입력 예측 + 시각화
-│   ├── analyze_results.py           # 분석 그래프·수치 (results/figures/)
-│   └── collect_dataset.py, topup_dataset.py, prune_and_refill.py   # 학습 영상 수집·선별 기록 (영상 필요)
-├── utils/            # pose_data.py (로드·리샘플링·특징), motion_postproc.py, viser_test.py
+│   ├── p1_create_raw_keypoints.py   # 영상 → MediaPipe 3D 키포인트 (.npz)
+│   ├── p1_2_post_processing.py      # 30 Hz PTS 리샘플링 및 후처리
+│   ├── p2_create_dataset.py         # 사람(group_id) 단위 5-fold 분할 + 윈도우 생성
+│   ├── p3_train_mlp.py              # Exp 0~7 학습·평가 (ActionMLP, TemporalCNN, TemporalPyramidCNN)
+│   ├── p4_predict.py                # 단일 추론, 독립 테스트 평가(--eval-test), 블러 오버레이(--build-demo)
+│   └── analyze_results.py           # 보고서용 그래프 8종 및 experiments.md 생성
+├── utils/
+│   ├── pose_data.py                 # 로드, 30 Hz 리샘플링, upper_norm / upper_vel, 방향 라벨 스왑 미러
+│   ├── motion_postproc.py           # 4단계 모션 후처리 (Assignment 03)
+│   └── viser_test.py                # 3D 스켈레톤 Viser 시각화
 ├── data/
-│   ├── manifests/        # video_manifest.csv (영상별 출처)
-│   ├── raw_keypoints/    # Sit-to-Stand / Pick-Up / Hand-Wave (.npz)
-│   ├── test_keypoints/   # 직접 촬영 테스트 keypoint
-│   └── dataset/          # labels.json, videos.csv (fold), 윈도우 .npz는 p2가 생성
-├── checkpoints/      # final_model.pth (= exp3), exp0~exp3.pth
-└── results/          # analysis.md, experiments.md, summary.md, figures/, exp*/ 혼동 행렬·학습 곡선·예측
+│   ├── manifests/                   # video_manifest.csv (48 학습), test_manifest.csv (24 테스트)
+│   ├── raw_keypoints/               # Clap / Swipe-Left / Swipe-Right 학습 키포인트 (.npz)
+│   ├── test_keypoints/              # 직접 촬영 독립 테스트 키포인트 (.npz)
+│   └── dataset/                     # labels.json, videos.csv (5-fold 분할)
+├── checkpoints/                     # final_model.pth (= exp7), exp0~exp7.pth
+└── results/                         # analysis.md, experiments.md, summary.md, figures/, exp0~exp7/, test_eval/
 ```
