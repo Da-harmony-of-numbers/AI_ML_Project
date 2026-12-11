@@ -8,7 +8,7 @@
     "flip": false,
     "change": "Upper-body shoulder-frame coordinates (12 joints 11..22, shoulder-centred/scaled/yaw-aligned, 30x36)"
   },
-  "n_windows": 179,
+  "n_windows": 189,
   "n_clips": 48,
   "input_shape": [
     30,
@@ -16,116 +16,126 @@
   ],
   "metrics": {
     "window_acc": {
-      "mean": 0.9087523277467412,
-      "std": 0.02250101671060441
+      "mean": 0.9065255731922398,
+      "std": 0.002494203813709136
     },
     "window_macro_f1": {
-      "mean": 0.9027981823577949,
-      "std": 0.0252767981986356
+      "mean": 0.897597653787277,
+      "std": 0.0023733587983682286
     },
     "clip_acc": {
-      "mean": 0.9652777777777777,
-      "std": 0.019641855032959635
+      "mean": 0.9583333333333334,
+      "std": 0.01701034543599428
     },
     "clip_macro_f1": {
-      "mean": 0.9652097349203611,
-      "std": 0.019709281790792333
+      "mean": 0.958277669164766,
+      "std": 0.01705359625196258
     },
     "train_acc": {
-      "mean": 0.9816241095496033,
-      "std": 0.0050408032485844325
+      "mean": 0.9792343463059742,
+      "std": 0.007233211657057239
     },
-    "gap_train_minus_val": 0.07287178180286213,
+    "gap_train_minus_val": 0.07270877311373436,
     "per_class_f1": {
-      "Clap": 0.9691,
-      "Swipe-Left": 0.8682,
-      "Swipe-Right": 0.871
+      "Clap": 0.9573,
+      "Swipe-Left": 0.8801,
+      "Swipe-Right": 0.8554
     }
   },
   "per_seed": [
     {
-      "window_acc": 0.9273743016759777,
-      "window_macro_f1": 0.9236714975845411,
-      "clip_acc": 0.9791666666666666,
-      "clip_macro_f1": 0.9791463017269469,
-      "train_acc": 0.9792709195048233,
-      "per_class_f1": [
-        0.9710144927536232,
-        0.8909090909090909,
-        0.9090909090909091
-      ]
-    },
-    {
-      "window_acc": 0.8770949720670391,
-      "window_macro_f1": 0.8672298052579742,
-      "clip_acc": 0.9791666666666666,
-      "clip_macro_f1": 0.9791463017269469,
-      "train_acc": 0.9769730619485761,
-      "per_class_f1": [
-        0.971830985915493,
-        0.819047619047619,
-        0.8108108108108109
-      ]
-    },
-    {
-      "window_acc": 0.9217877094972067,
-      "window_macro_f1": 0.9174932442308691,
+      "window_acc": 0.91005291005291,
+      "window_macro_f1": 0.9006863129427941,
       "clip_acc": 0.9375,
-      "clip_macro_f1": 0.9373366013071895,
-      "train_acc": 0.9886283471954107,
+      "clip_macro_f1": 0.9373737373737373,
+      "train_acc": 0.9690664065712131,
       "per_class_f1": [
-        0.9645390070921985,
-        0.8947368421052632,
-        0.8932038834951457
+        0.9634146341463414,
+        0.8867924528301887,
+        0.8518518518518519
+      ]
+    },
+    {
+      "window_acc": 0.9047619047619048,
+      "window_macro_f1": 0.8971910352644298,
+      "clip_acc": 0.9791666666666666,
+      "clip_macro_f1": 0.9791463017269469,
+      "train_acc": 0.9852872214712981,
+      "per_class_f1": [
+        0.9454545454545454,
+        0.8807339449541285,
+        0.8653846153846154
+      ]
+    },
+    {
+      "window_acc": 0.9047619047619048,
+      "window_macro_f1": 0.8949156131546069,
+      "clip_acc": 0.9583333333333334,
+      "clip_macro_f1": 0.9583129683936136,
+      "train_acc": 0.9833494108754115,
+      "per_class_f1": [
+        0.9629629629629629,
+        0.8727272727272727,
+        0.8490566037735849
       ]
     }
   ],
   "diagnostics": {
     "clip_acc_by_source": {
-      "KTH Action DB": {
-        "clips": 8,
-        "clip_acc": 1.0
-      },
       "Smart-TV Gesture (imsparsh)": {
         "clips": 16,
-        "clip_acc": 0.875
+        "clip_acc": 0.812
       },
       "UTD-MHAD": {
         "clips": 24,
+        "clip_acc": 1.0
+      },
+      "YouTube (Upper-Body)": {
+        "clips": 8,
         "clip_acc": 1.0
       }
     },
     "clip_acc_by_view": {
       "front_0": {
-        "clips": 48,
-        "clip_acc": 0.958
+        "clips": 46,
+        "clip_acc": 0.935
+      },
+      "oblique_30": {
+        "clips": 2,
+        "clip_acc": 1.0
       }
     },
     "clip_acc_by_framing": {
       "full_body": {
-        "clips": 32,
+        "clips": 24,
         "clip_acc": 1.0
       },
       "upper_body": {
-        "clips": 16,
+        "clips": 24,
         "clip_acc": 0.875
       }
     },
+    "confidence": {
+      "mean_conf_correct": 0.9476,
+      "mean_conf_wrong": 0.6954,
+      "frac_wrong_over_080": 0.375,
+      "n_wrong_windows": 16
+    },
     "confusion_window": [
       [
-        68,
+        78,
         2,
         0
       ],
       [
         0,
-        49,
-        6
+        50,
+        5
       ],
       [
-        2,
-        5,
-        47
+        6,
+        3,
+        45
       ]
     ],
     "confusion_clip": [
@@ -136,8 +146,8 @@
       ],
       [
         0,
-        15,
-        1
+        14,
+        2
       ],
       [
         1,
@@ -150,6 +160,6 @@
       "Swipe-Left",
       "Swipe-Right"
     ],
-    "most_confused_window": "Swipe-Left -> Swipe-Right (6 windows)"
+    "most_confused_window": "Swipe-Right -> Clap (6 windows)"
   }
 }

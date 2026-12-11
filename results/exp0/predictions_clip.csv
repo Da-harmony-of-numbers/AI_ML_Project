@@ -1,49 +1,49 @@
 stem,class,source,view,fps,group_id,fold,n_windows,window_acc,pred,correct,p_Clap,p_Swipe-Left,p_Swipe-Right
-clap_01_utd_s1,Clap,UTD-MHAD,front_0,15.0,UTD_s1,0,1,1.0,Clap,1,0.997,0.003,0.0
-clap_02_utd_s2,Clap,UTD-MHAD,front_0,15.0,UTD_s2,2,1,1.0,Clap,1,0.998,0.0,0.002
-clap_03_utd_s3,Clap,UTD-MHAD,front_0,15.0,UTD_s3,3,1,1.0,Clap,1,0.994,0.005,0.001
-clap_04_utd_s4,Clap,UTD-MHAD,front_0,15.0,UTD_s4,0,2,1.0,Clap,1,0.997,0.001,0.002
-clap_05_utd_s5,Clap,UTD-MHAD,front_0,15.0,UTD_s5,1,1,1.0,Clap,1,0.988,0.006,0.006
-clap_06_utd_s6,Clap,UTD-MHAD,front_0,15.0,UTD_s6,1,3,1.0,Clap,1,0.933,0.018,0.05
-clap_07_utd_s7,Clap,UTD-MHAD,front_0,15.0,UTD_s7,3,2,1.0,Clap,1,0.989,0.004,0.008
-clap_08_utd_s8,Clap,UTD-MHAD,front_0,15.0,UTD_s8,2,2,1.0,Clap,1,0.998,0.0,0.002
-clap_09_kth_p01,Clap,KTH Action DB,front_0,25.0,KTH_p01,1,4,1.0,Clap,1,0.989,0.003,0.008
-clap_10_kth_p02,Clap,KTH Action DB,front_0,25.0,KTH_p02,2,4,1.0,Clap,1,0.992,0.0,0.007
-clap_11_kth_p03,Clap,KTH Action DB,front_0,25.0,KTH_p03,4,4,1.0,Clap,1,1.0,0.0,0.0
-clap_12_kth_p04,Clap,KTH Action DB,front_0,25.0,KTH_p04,3,4,1.0,Clap,1,0.998,0.002,0.001
-clap_13_kth_p05,Clap,KTH Action DB,front_0,25.0,KTH_p05,0,4,1.0,Clap,1,0.999,0.001,0.0
-clap_14_kth_p06,Clap,KTH Action DB,front_0,25.0,KTH_p06,4,4,1.0,Clap,1,1.0,0.0,0.0
-clap_15_kth_p07,Clap,KTH Action DB,front_0,25.0,KTH_p07,4,4,1.0,Clap,1,0.999,0.0,0.001
-clap_16_kth_p08,Clap,KTH Action DB,front_0,25.0,KTH_p08,1,4,1.0,Clap,1,0.985,0.003,0.012
-swipeleft_01_utd_s1,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s1,0,1,1.0,Swipe-Left,1,0.003,0.968,0.029
-swipeleft_02_utd_s2,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s2,2,1,1.0,Swipe-Left,1,0.0,0.987,0.013
-swipeleft_03_utd_s3,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s3,3,1,1.0,Swipe-Left,1,0.002,0.902,0.096
-swipeleft_04_utd_s4,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s4,0,1,1.0,Swipe-Left,1,0.003,0.785,0.212
-swipeleft_05_utd_s5,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s5,1,2,1.0,Swipe-Left,1,0.004,0.772,0.224
-swipeleft_06_utd_s6,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s6,1,2,1.0,Swipe-Left,1,0.007,0.771,0.221
-swipeleft_07_utd_s7,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s7,3,2,1.0,Swipe-Left,1,0.002,0.877,0.121
-swipeleft_08_utd_s8,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s8,2,3,0.667,Swipe-Left,1,0.019,0.635,0.346
-swipeleft_09_im_0907_1535,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_0907_1535_same,4,1,0.0,Swipe-Right,0,0.008,0.466,0.526
-swipeleft_10_im_0907_1550,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1550,3,1,1.0,Swipe-Left,1,0.001,0.989,0.01
-swipeleft_11_im_0907_1615,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1615,0,1,1.0,Swipe-Left,1,0.0,0.955,0.045
-swipeleft_12_im_0907_1635,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1635,0,1,1.0,Swipe-Left,1,0.001,0.998,0.001
-swipeleft_13_im_0925_1725,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0925_1725,4,1,0.0,Swipe-Right,0,0.001,0.289,0.71
-swipeleft_14_im_0925_1745,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0925_1745,1,1,0.0,Swipe-Right,0,0.015,0.478,0.507
-swipeleft_15_im_0926_1645,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0926_1645,1,1,0.0,Swipe-Right,0,0.041,0.438,0.521
-swipeleft_16_im_0926_1714,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0926_1714,2,1,0.0,Clap,0,0.897,0.064,0.039
-swiperight_01_utd_s1,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s1,0,2,1.0,Swipe-Right,1,0.02,0.152,0.828
-swiperight_02_utd_s2,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s2,2,2,0.5,Swipe-Left,0,0.001,0.516,0.484
-swiperight_03_utd_s3,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s3,3,2,0.5,Swipe-Right,1,0.004,0.383,0.613
-swiperight_04_utd_s4,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s4,0,1,1.0,Swipe-Right,1,0.004,0.002,0.994
-swiperight_05_utd_s5,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s5,1,1,1.0,Swipe-Right,1,0.007,0.273,0.72
-swiperight_06_utd_s6,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s6,1,2,0.5,Swipe-Right,1,0.005,0.466,0.529
-swiperight_07_utd_s7,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s7,3,1,1.0,Swipe-Right,1,0.001,0.057,0.941
-swiperight_08_utd_s8,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s8,2,2,1.0,Swipe-Right,1,0.042,0.014,0.944
-swiperight_09_im_0907_1535,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1535,2,1,1.0,Swipe-Right,1,0.494,0.005,0.501
-swiperight_10_im_0907_1550,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1550,0,1,1.0,Swipe-Right,1,0.003,0.019,0.977
-swiperight_11_im_0907_1615,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1615,1,1,1.0,Swipe-Right,1,0.009,0.141,0.85
-swiperight_12_im_0907_1635,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1635,3,1,1.0,Swipe-Right,1,0.012,0.219,0.769
-swiperight_13_im_0926_1714,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0926_1714,4,1,1.0,Swipe-Right,1,0.002,0.016,0.983
-swiperight_14_im_0907_1541,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_0907_1535_same,4,1,1.0,Swipe-Right,1,0.005,0.1,0.894
-swiperight_15_im_0907_1621,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1621,2,1,1.0,Swipe-Right,1,0.003,0.065,0.932
-swiperight_16_im_0907_1641,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1641,3,1,1.0,Swipe-Right,1,0.007,0.11,0.882
+clap_01_utd_s1,Clap,UTD-MHAD,front_0,15.0,UTD_s1,0,1,1.0,Clap,1,0.998,0.002,0.0
+clap_02_utd_s2,Clap,UTD-MHAD,front_0,15.0,UTD_s2,1,1,1.0,Clap,1,0.999,0.001,0.001
+clap_03_utd_s3,Clap,UTD-MHAD,front_0,15.0,UTD_s3,0,1,1.0,Clap,1,0.998,0.002,0.0
+clap_04_utd_s4,Clap,UTD-MHAD,front_0,15.0,UTD_s4,4,2,1.0,Clap,1,0.995,0.0,0.004
+clap_05_utd_s5,Clap,UTD-MHAD,front_0,15.0,UTD_s5,2,1,1.0,Clap,1,0.998,0.001,0.001
+clap_06_utd_s6,Clap,UTD-MHAD,front_0,15.0,UTD_s6,1,3,1.0,Clap,1,0.862,0.026,0.113
+clap_07_utd_s7,Clap,UTD-MHAD,front_0,15.0,UTD_s7,1,2,1.0,Clap,1,0.991,0.0,0.008
+clap_08_utd_s8,Clap,UTD-MHAD,front_0,15.0,UTD_s8,4,2,1.0,Clap,1,0.999,0.0,0.001
+clap_09_yt_5WLJa0g0vS0,Clap,YouTube (Upper-Body),front_0,30.0,YT_CLAP_5WLJa0g0vS0,4,5,1.0,Clap,1,1.0,0.0,0.0
+clap_10_yt_5TiY3XqhbL0,Clap,YouTube (Upper-Body),front_0,30.0,YT_CLAP_5TiY3XqhbL0,2,5,1.0,Clap,1,0.991,0.001,0.007
+clap_11_yt_WJKHcUd2h1U,Clap,YouTube (Upper-Body),oblique_30,30.0,YT_CLAP_WJKHcUd2h1U,3,6,1.0,Clap,1,1.0,0.0,0.0
+clap_12_yt_D4miWlRpnQE,Clap,YouTube (Upper-Body),front_0,30.0,YT_CLAP_D4miWlRpnQE,2,5,1.0,Clap,1,1.0,0.0,0.0
+clap_13_yt_3SVz2D6HQBs,Clap,YouTube (Upper-Body),front_0,30.0,YT_CLAP_3SVz2D6HQBs,3,5,1.0,Clap,1,1.0,0.0,0.0
+clap_14_yt_bbR9aN2GJ0o,Clap,YouTube (Upper-Body),oblique_30,30.0,YT_CLAP_bbR9aN2GJ0o,3,6,1.0,Clap,1,1.0,0.0,0.0
+clap_15_yt_7Bt1BF1PC2k,Clap,YouTube (Upper-Body),front_0,30.0,YT_CLAP_7Bt1BF1PC2k,1,5,0.6,Clap,1,0.599,0.107,0.295
+clap_16_yt_HEEILu_WI4M,Clap,YouTube (Upper-Body),front_0,30.0,YT_CLAP_HEEILu_WI4M,0,5,1.0,Clap,1,0.999,0.001,0.0
+swipeleft_01_utd_s1,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s1,0,1,1.0,Swipe-Left,1,0.005,0.943,0.052
+swipeleft_02_utd_s2,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s2,1,1,1.0,Swipe-Left,1,0.0,0.996,0.004
+swipeleft_03_utd_s3,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s3,0,1,1.0,Swipe-Left,1,0.003,0.902,0.095
+swipeleft_04_utd_s4,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s4,4,1,1.0,Swipe-Left,1,0.007,0.66,0.333
+swipeleft_05_utd_s5,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s5,2,2,1.0,Swipe-Left,1,0.0,0.986,0.013
+swipeleft_06_utd_s6,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s6,1,2,1.0,Swipe-Left,1,0.001,0.948,0.051
+swipeleft_07_utd_s7,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s7,1,2,1.0,Swipe-Left,1,0.001,0.843,0.157
+swipeleft_08_utd_s8,Swipe-Left,UTD-MHAD,front_0,15.0,UTD_s8,4,3,0.333,Swipe-Right,0,0.011,0.476,0.513
+swipeleft_09_im_0907_1535,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_0907_1535_same,3,1,1.0,Swipe-Left,1,0.003,0.835,0.161
+swipeleft_10_im_0907_1550,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1550,4,1,1.0,Swipe-Left,1,0.002,0.964,0.035
+swipeleft_11_im_0907_1615,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1615,0,1,1.0,Swipe-Left,1,0.0,0.949,0.05
+swipeleft_12_im_0907_1635,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0907_1635,2,1,1.0,Swipe-Left,1,0.001,0.998,0.001
+swipeleft_13_im_0925_1725,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0925_1725,4,1,0.0,Swipe-Right,0,0.001,0.485,0.515
+swipeleft_14_im_0925_1745,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0925_1745,1,1,0.0,Swipe-Right,0,0.143,0.111,0.747
+swipeleft_15_im_0926_1645,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0926_1645,2,1,1.0,Swipe-Left,1,0.037,0.762,0.201
+swipeleft_16_im_0926_1714,Swipe-Left,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SL_IM_0926_1714,1,1,0.0,Clap,0,0.601,0.16,0.239
+swiperight_01_utd_s1,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s1,0,2,0.5,Swipe-Right,1,0.034,0.3,0.666
+swiperight_02_utd_s2,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s2,1,2,0.5,Swipe-Left,0,0.001,0.537,0.462
+swiperight_03_utd_s3,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s3,0,2,0.5,Swipe-Right,1,0.008,0.392,0.599
+swiperight_04_utd_s4,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s4,4,1,1.0,Swipe-Right,1,0.001,0.001,0.998
+swiperight_05_utd_s5,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s5,2,1,1.0,Swipe-Right,1,0.001,0.051,0.948
+swiperight_06_utd_s6,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s6,1,2,0.5,Swipe-Right,1,0.001,0.49,0.509
+swiperight_07_utd_s7,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s7,1,1,1.0,Swipe-Right,1,0.001,0.005,0.995
+swiperight_08_utd_s8,Swipe-Right,UTD-MHAD,front_0,15.0,UTD_s8,4,2,1.0,Swipe-Right,1,0.002,0.005,0.993
+swiperight_09_im_0907_1535,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1535,0,1,0.0,Clap,0,0.931,0.004,0.064
+swiperight_10_im_0907_1550,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1550,2,1,1.0,Swipe-Right,1,0.009,0.014,0.977
+swiperight_11_im_0907_1615,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1615,3,1,1.0,Swipe-Right,1,0.001,0.056,0.942
+swiperight_12_im_0907_1635,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1635,4,1,1.0,Swipe-Right,1,0.002,0.005,0.993
+swiperight_13_im_0926_1714,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0926_1714,0,1,1.0,Swipe-Right,1,0.006,0.056,0.938
+swiperight_14_im_0907_1541,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_0907_1535_same,3,1,1.0,Swipe-Right,1,0.011,0.23,0.758
+swiperight_15_im_0907_1621,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1621,3,1,1.0,Swipe-Right,1,0.005,0.061,0.934
+swiperight_16_im_0907_1641,Swipe-Right,Smart-TV Gesture (imsparsh),front_0,15.0,IM_SR_IM_0907_1641,3,1,1.0,Swipe-Right,1,0.002,0.035,0.963

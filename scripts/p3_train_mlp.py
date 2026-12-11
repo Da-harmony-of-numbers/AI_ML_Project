@@ -37,7 +37,7 @@ BATCH_SIZE = 16
 EPOCHS = 30
 LEARNING_RATE = 0.001
 SEEDS = (0, 1, 2)
-FINAL_EXPERIMENT = "exp7"   # frozen on 5-fold CV before independent test evaluation
+FINAL_EXPERIMENT = "exp10"   # frozen on 5-fold CV (MS-TCN + TPP + Vel + MirrorSwap + CosineLR + LS=0.05)
 
 # One entry per experiment. Each one changes exactly one thing relative to the experiment it builds on.
 EXPERIMENTS = {
@@ -57,6 +57,16 @@ EXPERIMENTS = {
                  change="Augmentation: horizontal mirror + directional label swap (Swipe-Left <-> Swipe-Right) on train folds"),
     "exp7": dict(base="exp6", variant="r30", feature="upper_vel", model="cnn_tpp", flip="swap", scheduler="cosine",
                  change="Hyperparameter: fixed Adam LR -> CosineAnnealingLR (1e-3 -> 0 over 30 epochs)"),
+    "exp8": dict(base="exp7", variant="r30", feature="upper_vel", model="ms_tcn_tpp", flip="swap", scheduler="cosine",
+                 change="Backbone: Conv2(k=5) -> 4-branch Multi-Scale Dilated TCN (d=1,2,4 + MaxPool + Residual)"),
+    "exp9": dict(base="exp8", variant="r30", feature="upper_vel_pair", model="ms_tcn_tpp", flip="swap", scheduler="cosine",
+                 change="[Rejected] Bimanual geometry: add 6 hand-crafted wrist channels (30x78 -> higher seed std)"),
+    "exp10": dict(base="exp8", variant="r30", feature="upper_vel", model="ms_tcn_tpp", flip="swap", scheduler="cosine",
+                  label_smoothing=0.05,
+                  change="Calibration: CrossEntropy label_smoothing=0.05 on Exp 8 MS-TCN to curb wrong-window overconfidence"),
+    "exp11": dict(base="exp10", variant="r30", feature="upper_vel", model="ms_tcn_tpp", flip="swap", scheduler="cosine",
+                  label_smoothing=0.05, conv_dropout=0.15,
+                  change="[Rejected] Channel regularization: Dropout1d(0.15) underfits 30K MS-TCN (Clip Acc 0.958->0.910)"),
 }
 
 
@@ -132,6 +142,71 @@ class TemporalPyramidCNN(nn.Module):
         return self.head(torch.cat([p1, p2], dim=1))
 
 
+class MultiScaleBlock1D(nn.Module):
+    """4-branch Multi-Scale Dilated TCN block (MS-G3D / CTR-GCN style):
+    1x1 bottleneck (C -> C/4) per branch + [d=1, d=2, d=4 (k=3), MaxPool(k=3)] -> Concat + BN + Residual + ReLU."""
+
+    def __init__(self, channels=64, conv_dropout=0.0):
+        super().__init__()
+        assert channels % 4 == 0
+        mid = channels // 4
+        self.b1 = nn.Sequential(
+            nn.Conv1d(channels, mid, 1, bias=False),
+            nn.BatchNorm1d(mid),
+            nn.ReLU(),
+            nn.Conv1d(mid, mid, 3, padding=1, dilation=1, bias=False),
+        )
+        self.b2 = nn.Sequential(
+            nn.Conv1d(channels, mid, 1, bias=False),
+            nn.BatchNorm1d(mid),
+            nn.ReLU(),
+            nn.Conv1d(mid, mid, 3, padding=2, dilation=2, bias=False),
+        )
+        self.b3 = nn.Sequential(
+            nn.Conv1d(channels, mid, 1, bias=False),
+            nn.BatchNorm1d(mid),
+            nn.ReLU(),
+            nn.Conv1d(mid, mid, 3, padding=4, dilation=4, bias=False),
+        )
+        self.b4 = nn.Sequential(
+            nn.MaxPool1d(kernel_size=3, stride=1, padding=1),
+            nn.Conv1d(channels, mid, 1, bias=False),
+        )
+        self.bn = nn.BatchNorm1d(channels)
+        self.act = nn.ReLU()
+        self.drop = nn.Dropout1d(conv_dropout) if conv_dropout > 0 else nn.Identity()
+
+    def forward(self, x):
+        out = torch.cat([self.b1(x), self.b2(x), self.b3(x), self.b4(x)], dim=1)
+        out = self.act(self.bn(out) + x)
+        return self.drop(out)
+
+
+class MSTemporalPyramidCNN(nn.Module):
+    """1D Stem Conv + Multi-Scale Dilated TCN Block + Temporal Pyramid Pooling (1+2 bins)."""
+
+    def __init__(self, in_channels, num_classes, hidden=64, kernel=5, dropout=0.3, conv_dropout=0.0):
+        super().__init__()
+        stem = [
+            nn.Conv1d(in_channels, hidden, kernel, padding=kernel // 2),
+            nn.BatchNorm1d(hidden),
+            nn.ReLU(),
+        ]
+        if conv_dropout > 0:
+            stem.append(nn.Dropout1d(conv_dropout))
+        self.stem = nn.Sequential(*stem)
+        self.ms_block = MultiScaleBlock1D(hidden, conv_dropout=conv_dropout)
+        self.pool1 = nn.AdaptiveAvgPool1d(1)
+        self.pool2 = nn.AdaptiveAvgPool1d(2)
+        self.head = nn.Sequential(nn.Flatten(), nn.Dropout(dropout), nn.Linear(hidden * 3, num_classes))
+
+    def forward(self, x):
+        h = self.ms_block(self.stem(x.transpose(1, 2)))
+        p1 = self.pool1(h).flatten(1)
+        p2 = self.pool2(h).flatten(1)
+        return self.head(torch.cat([p1, p2], dim=1))
+
+
 def build_model(cfg, seq_len, n_feat, num_classes):
     m = cfg["model"]
     if m == "mlp":
@@ -147,6 +222,12 @@ def build_model(cfg, seq_len, n_feat, num_classes):
                                   kernel=cfg.get("kernel", 5),
                                   dropout=cfg.get("dropout", 0.3),
                                   conv_dropout=cfg.get("conv_dropout", 0.0))
+    if m == "ms_tcn_tpp":
+        return MSTemporalPyramidCNN(n_feat, num_classes,
+                                    hidden=cfg.get("hidden", 64),
+                                    kernel=cfg.get("kernel", 5),
+                                    dropout=cfg.get("dropout", 0.3),
+                                    conv_dropout=cfg.get("conv_dropout", 0.0))
     raise ValueError(m)
 
 
@@ -311,8 +392,17 @@ def run_experiment(name):
             res[val] = {"clips": int(m.sum()), "clip_acc": round(float((cp[m].argmax(1) == y_v[m]).mean()), 3)}
         return res
 
+    win_maxp = oof_mean.max(axis=1)
+    wrong_m = ~win_correct
+    conf_diag = {
+        "mean_conf_correct": round(float(win_maxp[win_correct].mean()), 4) if win_correct.any() else 0.0,
+        "mean_conf_wrong": round(float(win_maxp[wrong_m].mean()), 4) if wrong_m.any() else 0.0,
+        "frac_wrong_over_080": round(float((win_maxp[wrong_m] > 0.80).mean()), 4) if wrong_m.any() else 0.0,
+        "n_wrong_windows": int(wrong_m.sum()),
+    }
     diag = {"clip_acc_by_source": group_acc("source"), "clip_acc_by_view": group_acc("view"),
             "clip_acc_by_framing": group_acc("framing") if "framing" in videos[0] else {},
+            "confidence": conf_diag,
             "confusion_window": cm_w.tolist(), "confusion_clip": cm_c.tolist(), "classes": classes}
     off = cm_w.copy()
     np.fill_diagonal(off, 0)
@@ -342,6 +432,7 @@ def run_experiment(name):
           f" | most confused: {diag['most_confused_window']}")
     print(f"     by source:  {diag['clip_acc_by_source']}")
     print(f"     by framing: {diag['clip_acc_by_framing']}")
+    print(f"     overconf:   wrong={conf_diag['n_wrong_windows']}  mean_wrong_p={conf_diag['mean_conf_wrong']:.3f}  P(p>0.8|wrong)={conf_diag['frac_wrong_over_080']:.1%}")
     return result
 
 

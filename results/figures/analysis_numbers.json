@@ -1,19 +1,16 @@
 {
-  "train_by_source": {
+  "train_by_framing": {
     "Clap": {
-      "UTD-MHAD": 8,
-      "KTH Action DB": 8,
-      "Smart-TV Gesture (imsparsh)": 0
+      "full_body": 8,
+      "upper_body": 8
     },
     "Swipe-Left": {
-      "UTD-MHAD": 8,
-      "KTH Action DB": 0,
-      "Smart-TV Gesture (imsparsh)": 8
+      "full_body": 8,
+      "upper_body": 8
     },
     "Swipe-Right": {
-      "UTD-MHAD": 8,
-      "KTH Action DB": 0,
-      "Smart-TV Gesture (imsparsh)": 8
+      "full_body": 8,
+      "upper_body": 8
     }
   },
   "test_by_view": {
@@ -35,76 +32,160 @@
   },
   "progression": {
     "exp0": {
-      "window_acc": 0.8966,
-      "window_macro_f1": 0.8599,
-      "window_f1_std": 0.022,
-      "clip_acc": 0.875,
-      "clip_acc_std": 0.017,
-      "upper_body_acc": 0.688,
-      "gap": 0.0646
+      "adopted": true,
+      "window_acc": 0.8935,
+      "window_macro_f1": 0.8536,
+      "window_f1_std": 0.0232,
+      "clip_acc": 0.9028,
+      "clip_acc_std": 0.026,
+      "upper_body_acc": 0.833,
+      "full_body_acc": 0.917,
+      "gap": 0.0888,
+      "overconf_p80": 0.25,
+      "mean_conf_wrong": 0.6863
     },
     "exp1": {
-      "window_acc": 0.8101,
-      "window_macro_f1": 0.7913,
-      "window_f1_std": 0.015,
-      "clip_acc": 0.8403,
-      "clip_acc_std": 0.0354,
-      "upper_body_acc": 0.625,
-      "gap": 0.0824
+      "adopted": true,
+      "window_acc": 0.7549,
+      "window_macro_f1": 0.7288,
+      "window_f1_std": 0.0155,
+      "clip_acc": 0.7708,
+      "clip_acc_std": 0.034,
+      "upper_body_acc": 0.708,
+      "full_body_acc": 0.875,
+      "gap": 0.1374,
+      "overconf_p80": 0.186,
+      "mean_conf_wrong": 0.6552
     },
     "exp2": {
-      "window_acc": 0.9088,
-      "window_macro_f1": 0.9028,
-      "window_f1_std": 0.0253,
-      "clip_acc": 0.9653,
-      "clip_acc_std": 0.0196,
+      "adopted": true,
+      "window_acc": 0.9065,
+      "window_macro_f1": 0.8976,
+      "window_f1_std": 0.0024,
+      "clip_acc": 0.9583,
+      "clip_acc_std": 0.017,
       "upper_body_acc": 0.875,
-      "gap": 0.0729
+      "full_body_acc": 1.0,
+      "gap": 0.0727,
+      "overconf_p80": 0.375,
+      "mean_conf_wrong": 0.6954
     },
     "exp3": {
-      "window_acc": 0.8901,
-      "window_macro_f1": 0.8819,
-      "window_f1_std": 0.0236,
-      "clip_acc": 0.8819,
-      "clip_acc_std": 0.026,
-      "upper_body_acc": 0.812,
-      "gap": 0.0702
+      "adopted": true,
+      "window_acc": 0.8977,
+      "window_macro_f1": 0.8852,
+      "window_f1_std": 0.0118,
+      "clip_acc": 0.9167,
+      "clip_acc_std": 0.017,
+      "upper_body_acc": 0.875,
+      "full_body_acc": 0.958,
+      "gap": 0.042,
+      "overconf_p80": 0.1875,
+      "mean_conf_wrong": 0.6802
     },
     "exp4": {
-      "window_acc": 0.9162,
-      "window_macro_f1": 0.9101,
-      "window_f1_std": 0.0196,
-      "clip_acc": 0.9375,
+      "adopted": true,
+      "window_acc": 0.8995,
+      "window_macro_f1": 0.8894,
+      "window_f1_std": 0.0131,
+      "clip_acc": 0.9167,
       "clip_acc_std": 0.017,
-      "upper_body_acc": 0.938,
-      "gap": 0.0509
+      "upper_body_acc": 0.917,
+      "full_body_acc": 1.0,
+      "gap": 0.0492,
+      "overconf_p80": 0.3571,
+      "mean_conf_wrong": 0.7439
     },
     "exp5": {
-      "window_acc": 0.9255,
-      "window_macro_f1": 0.9205,
-      "window_f1_std": 0.0159,
-      "clip_acc": 0.9514,
-      "clip_acc_std": 0.0098,
-      "upper_body_acc": 0.938,
-      "gap": 0.0532
+      "adopted": true,
+      "window_acc": 0.9189,
+      "window_macro_f1": 0.9101,
+      "window_f1_std": 0.019,
+      "clip_acc": 0.9167,
+      "clip_acc_std": 0.017,
+      "upper_body_acc": 0.917,
+      "full_body_acc": 0.958,
+      "gap": 0.045,
+      "overconf_p80": 0.4615,
+      "mean_conf_wrong": 0.7538
     },
     "exp6": {
-      "window_acc": 0.9162,
-      "window_macro_f1": 0.9114,
-      "window_f1_std": 0.0137,
-      "clip_acc": 0.9514,
-      "clip_acc_std": 0.026,
-      "upper_body_acc": 1.0,
-      "gap": 0.0488
+      "adopted": true,
+      "window_acc": 0.8748,
+      "window_macro_f1": 0.8636,
+      "window_f1_std": 0.0171,
+      "clip_acc": 0.875,
+      "clip_acc_std": 0.017,
+      "upper_body_acc": 0.792,
+      "full_body_acc": 0.917,
+      "gap": 0.079,
+      "overconf_p80": 0.4286,
+      "mean_conf_wrong": 0.7478
     },
     "exp7": {
-      "window_acc": 0.9274,
-      "window_macro_f1": 0.9225,
-      "window_f1_std": 0.0099,
-      "clip_acc": 0.9722,
+      "adopted": true,
+      "window_acc": 0.9048,
+      "window_macro_f1": 0.8959,
+      "window_f1_std": 0.0155,
+      "clip_acc": 0.8958,
+      "clip_acc_std": 0.0,
+      "upper_body_acc": 0.875,
+      "full_body_acc": 0.958,
+      "gap": 0.0706,
+      "overconf_p80": 0.3333,
+      "mean_conf_wrong": 0.7022
+    },
+    "exp8": {
+      "adopted": true,
+      "window_acc": 0.9136,
+      "window_macro_f1": 0.907,
+      "window_f1_std": 0.0031,
+      "clip_acc": 0.9375,
+      "clip_acc_std": 0.0,
+      "upper_body_acc": 0.958,
+      "full_body_acc": 0.958,
+      "gap": 0.0587,
+      "overconf_p80": 0.3125,
+      "mean_conf_wrong": 0.6802
+    },
+    "exp9": {
+      "adopted": false,
+      "window_acc": 0.903,
+      "window_macro_f1": 0.8967,
+      "window_f1_std": 0.0181,
+      "clip_acc": 0.9444,
       "clip_acc_std": 0.026,
-      "upper_body_acc": 1.0,
-      "gap": 0.0537
+      "upper_body_acc": 0.958,
+      "full_body_acc": 0.958,
+      "gap": 0.0646,
+      "overconf_p80": 0.3889,
+      "mean_conf_wrong": 0.7014
+    },
+    "exp10": {
+      "adopted": true,
+      "window_acc": 0.9153,
+      "window_macro_f1": 0.9088,
+      "window_f1_std": 0.0016,
+      "clip_acc": 0.9583,
+      "clip_acc_std": 0.017,
+      "upper_body_acc": 0.958,
+      "full_body_acc": 0.958,
+      "gap": 0.0586,
+      "overconf_p80": 0.2857,
+      "mean_conf_wrong": 0.6659
+    },
+    "exp11": {
+      "adopted": false,
+      "window_acc": 0.9242,
+      "window_macro_f1": 0.9161,
+      "window_f1_std": 0.0057,
+      "clip_acc": 0.9097,
+      "clip_acc_std": 0.0098,
+      "upper_body_acc": 0.875,
+      "full_body_acc": 0.958,
+      "gap": 0.0029,
+      "overconf_p80": 0.3077,
+      "mean_conf_wrong": 0.6815
     }
   },
   "test_eval": {
@@ -120,25 +201,25 @@
       },
       "n_clips": 24,
       "n_windows": 148,
-      "clip_acc": 0.4167,
-      "clip_macro_f1": 0.3961,
+      "clip_acc": 0.5,
+      "clip_macro_f1": 0.4127,
       "clip_per_class_f1": {
-        "Clap": 0.5217,
+        "Clap": 0.5714,
         "Swipe-Left": 0.6667,
         "Swipe-Right": 0.0
       },
-      "window_acc": 0.3716,
-      "window_macro_f1": 0.3595,
+      "window_acc": 0.4257,
+      "window_macro_f1": 0.3714,
       "window_per_class_f1": {
-        "Clap": 0.4688,
-        "Swipe-Left": 0.6098,
+        "Clap": 0.5065,
+        "Swipe-Left": 0.6076,
         "Swipe-Right": 0.0
       },
       "clip_acc_by_view": {
         "front_0": {
           "clips": 12,
-          "correct": 5,
-          "clip_acc": 0.4167
+          "correct": 7,
+          "clip_acc": 0.5833
         },
         "oblique_35": {
           "clips": 10,
@@ -153,14 +234,14 @@
       },
       "confusion_clip": [
         [
-          6,
+          8,
           1,
-          2
+          0
         ],
         [
-          0,
+          3,
           4,
-          3
+          0
         ],
         [
           8,
@@ -170,14 +251,14 @@
       ],
       "confusion_window": [
         [
-          30,
-          6,
-          8
+          39,
+          4,
+          1
         ],
         [
-          1,
-          25,
-          25
+          18,
+          24,
+          9
         ],
         [
           53,
@@ -194,52 +275,53 @@
     "final": {
       "checkpoint": "final_model.pth",
       "config": {
-        "base": "exp6",
+        "base": "exp8",
         "variant": "r30",
         "feature": "upper_vel",
-        "model": "cnn_tpp",
+        "model": "ms_tcn_tpp",
         "flip": "swap",
         "scheduler": "cosine",
-        "change": "Hyperparameter: fixed Adam LR -> CosineAnnealingLR (1e-3 -> 0 over 30 epochs)"
+        "label_smoothing": 0.05,
+        "change": "Calibration: CrossEntropy label_smoothing=0.05 on Exp 8 MS-TCN to curb wrong-window overconfidence"
       },
       "n_clips": 24,
       "n_windows": 148,
-      "clip_acc": 0.4583,
-      "clip_macro_f1": 0.3771,
+      "clip_acc": 0.875,
+      "clip_macro_f1": 0.8639,
       "clip_per_class_f1": {
-        "Clap": 0.0,
-        "Swipe-Left": 0.56,
-        "Swipe-Right": 0.5714
+        "Clap": 0.9474,
+        "Swipe-Left": 0.875,
+        "Swipe-Right": 0.7692
       },
-      "window_acc": 0.5405,
-      "window_macro_f1": 0.4347,
+      "window_acc": 0.8378,
+      "window_macro_f1": 0.8393,
       "window_per_class_f1": {
-        "Clap": 0.0444,
-        "Swipe-Left": 0.6282,
-        "Swipe-Right": 0.6316
+        "Clap": 0.9462,
+        "Swipe-Left": 0.8108,
+        "Swipe-Right": 0.7609
       },
       "clip_acc_by_view": {
         "front_0": {
           "clips": 12,
-          "correct": 4,
-          "clip_acc": 0.3333
+          "correct": 11,
+          "clip_acc": 0.9167
         },
         "oblique_35": {
           "clips": 10,
-          "correct": 5,
-          "clip_acc": 0.5
+          "correct": 9,
+          "clip_acc": 0.9
         },
         "oblique_55": {
           "clips": 2,
-          "correct": 2,
-          "clip_acc": 1.0
+          "correct": 1,
+          "clip_acc": 0.5
         }
       },
       "confusion_clip": [
         [
+          9,
           0,
-          7,
-          2
+          0
         ],
         [
           0,
@@ -247,26 +329,26 @@
           0
         ],
         [
-          0,
-          4,
-          4
+          1,
+          2,
+          5
         ]
       ],
       "confusion_window": [
         [
-          1,
-          33,
-          10
+          44,
+          0,
+          0
         ],
         [
-          0,
-          49,
-          2
+          2,
+          45,
+          4
         ],
         [
-          0,
-          23,
-          30
+          3,
+          15,
+          35
         ]
       ],
       "classes": [

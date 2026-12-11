@@ -1,0 +1,166 @@
+{
+  "experiment": "exp9",
+  "config": {
+    "base": "exp8",
+    "variant": "r30",
+    "feature": "upper_vel_pair",
+    "model": "ms_tcn_tpp",
+    "flip": "swap",
+    "scheduler": "cosine",
+    "change": "Bimanual geometry: add height-invariant wrist interaction channels (L_WR-R_WR, ||d||, Δd, sym_vx -> 30x78)"
+  },
+  "n_windows": 189,
+  "n_clips": 48,
+  "input_shape": [
+    30,
+    78
+  ],
+  "metrics": {
+    "window_acc": {
+      "mean": 0.9029982363315696,
+      "std": 0.01745942669596414
+    },
+    "window_macro_f1": {
+      "mean": 0.8966934190190036,
+      "std": 0.0180973696332995
+    },
+    "clip_acc": {
+      "mean": 0.9444444444444443,
+      "std": 0.025983731852596812
+    },
+    "clip_macro_f1": {
+      "mean": 0.9441864885413273,
+      "std": 0.026227519458806813
+    },
+    "train_acc": {
+      "mean": 0.9676084888095854,
+      "std": 0.006787723499918478
+    },
+    "gap_train_minus_val": 0.06461025247801577,
+    "per_class_f1": {
+      "Clap": 0.9508,
+      "Swipe-Left": 0.8591,
+      "Swipe-Right": 0.8802
+    }
+  },
+  "per_seed": [
+    {
+      "window_acc": 0.8835978835978836,
+      "window_macro_f1": 0.8771564346785586,
+      "clip_acc": 0.9375,
+      "clip_macro_f1": 0.9374389051808407,
+      "train_acc": 0.9714139443621764,
+      "per_class_f1": [
+        0.935064935064935,
+        0.8495575221238938,
+        0.8468468468468469
+      ]
+    },
+    {
+      "window_acc": 0.8994708994708994,
+      "window_macro_f1": 0.8921440250454088,
+      "clip_acc": 0.9166666666666666,
+      "clip_macro_f1": 0.9159742587161942,
+      "train_acc": 0.9580736796333728,
+      "per_class_f1": [
+        0.9554140127388535,
+        0.8448275862068966,
+        0.8761904761904762
+      ]
+    },
+    {
+      "window_acc": 0.9259259259259259,
+      "window_macro_f1": 0.9207797973330433,
+      "clip_acc": 0.9791666666666666,
+      "clip_macro_f1": 0.9791463017269469,
+      "train_acc": 0.9733378424332066,
+      "per_class_f1": [
+        0.9620253164556962,
+        0.8828828828828829,
+        0.9174311926605505
+      ]
+    }
+  ],
+  "diagnostics": {
+    "clip_acc_by_source": {
+      "Smart-TV Gesture (imsparsh)": {
+        "clips": 16,
+        "clip_acc": 0.938
+      },
+      "UTD-MHAD": {
+        "clips": 24,
+        "clip_acc": 0.958
+      },
+      "YouTube (Upper-Body)": {
+        "clips": 8,
+        "clip_acc": 1.0
+      }
+    },
+    "clip_acc_by_view": {
+      "front_0": {
+        "clips": 46,
+        "clip_acc": 0.957
+      },
+      "oblique_30": {
+        "clips": 2,
+        "clip_acc": 1.0
+      }
+    },
+    "clip_acc_by_framing": {
+      "full_body": {
+        "clips": 24,
+        "clip_acc": 0.958
+      },
+      "upper_body": {
+        "clips": 24,
+        "clip_acc": 0.958
+      }
+    },
+    "confidence": {
+      "mean_conf_correct": 0.926,
+      "mean_conf_wrong": 0.7014,
+      "frac_wrong_over_080": 0.3889,
+      "n_wrong_windows": 18
+    },
+    "confusion_window": [
+      [
+        75,
+        5,
+        0
+      ],
+      [
+        1,
+        48,
+        6
+      ],
+      [
+        1,
+        5,
+        48
+      ]
+    ],
+    "confusion_clip": [
+      [
+        16,
+        0,
+        0
+      ],
+      [
+        0,
+        15,
+        1
+      ],
+      [
+        0,
+        1,
+        15
+      ]
+    ],
+    "classes": [
+      "Clap",
+      "Swipe-Left",
+      "Swipe-Right"
+    ],
+    "most_confused_window": "Swipe-Left -> Swipe-Right (6 windows)"
+  }
+}

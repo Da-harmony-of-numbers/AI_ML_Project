@@ -95,7 +95,7 @@ def eval_test(baseline_ckpt=BASELINE_CKPT, final_ckpt=DEFAULT_CKPT, out_dir=TEST
     with open(TEST_MANIFEST, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
-    models = {"baseline_exp0": Path(baseline_ckpt), "final_exp7": Path(final_ckpt)}
+    models = {"baseline_exp0": Path(baseline_ckpt), "final_model": Path(final_ckpt)}
     results = {}
     clip_records = {r["filename"]: dict(r) for r in rows}
     win_rows = []
@@ -176,13 +176,13 @@ def eval_test(baseline_ckpt=BASELINE_CKPT, final_ckpt=DEFAULT_CKPT, out_dir=TEST
         w.writerows(win_rows)
 
     # Side-by-side clip & window confusion matrix comparison
-    classes = results["final_exp7"]["classes"]
+    classes = results["final_model"]["classes"]
     fig, axes = plt.subplots(2, 2, figsize=(9.2, 7.6), dpi=160)
     specs = [
         (axes[0, 0], "baseline_exp0", "confusion_clip", "Baseline (Exp 0) — Test Clip-level (24 clips)"),
-        (axes[0, 1], "final_exp7", "confusion_clip", "Final Model (Exp 7) — Test Clip-level (24 clips)"),
-        (axes[1, 0], "baseline_exp0", "confusion_window", "Baseline (Exp 0) — Test Window-level"),
-        (axes[1, 1], "final_exp7", "confusion_window", "Final Model (Exp 7) — Test Window-level"),
+        (axes[0, 1], "final_model", "confusion_clip", "Final Model (Exp 10 MS-TCN) — Test Clip-level (24 clips)"),
+        (axes[1, 0], "baseline_exp0", "confusion_window", "Baseline (Exp 0) — Test Window-level (148 win)"),
+        (axes[1, 1], "final_model", "confusion_window", "Final Model (Exp 10 MS-TCN) — Test Window-level (148 win)"),
     ]
     for ax, tag, key, title in specs:
         cm = np.array(results[tag][key])
@@ -215,10 +215,10 @@ def eval_test(baseline_ckpt=BASELINE_CKPT, final_ckpt=DEFAULT_CKPT, out_dir=TEST
     print("\nPer-clip breakdown (Final vs Baseline):")
     for rec in clip_list:
         b_ok = "OK" if rec["baseline_exp0_correct"] else "MISS"
-        f_ok = "OK" if rec["final_exp7_correct"] else "MISS"
+        f_ok = "OK" if rec["final_model_correct"] else "MISS"
         print(f"  {rec['filename']:28s} [{rec['view_angle']:10s}] GT={rec['class']:11s} | "
               f"Exp0={rec['baseline_exp0_pred']:11s}({b_ok:4s}) | "
-              f"Final={rec['final_exp7_pred']:11s} {rec['final_exp7_conf']*100:5.1f}% ({f_ok:4s}) winAcc={rec['final_exp7_win_acc']:.2f}")
+              f"Final={rec['final_model_pred']:11s} {rec['final_model_conf']*100:5.1f}% ({f_ok:4s}) winAcc={rec['final_model_win_acc']:.2f}")
     print(f"\nSaved test evaluation to {out_dir}")
     return results, clip_list
 
@@ -423,21 +423,21 @@ def build_demo_video(ckpt_path=DEFAULT_CKPT, out_mp4=ROOT / "outputs" / "demo_fi
         clips = {c["filename"]: c for c in csv.DictReader(f)}
 
     sections = [
-        ("Class: Swipe-Left", "Unseen Webcam Test — Front, Oblique 35 deg & 55 deg", [
-            "test_sl_01_front.mp4", "test_sl_02_front.mp4", "test_sl_04_oblique.mp4",
-            "test_sl_06_oblique.mp4", "test_sl_07_hard_oblique.mp4",
-        ], "Swipe-Left"),
-        ("Class: Swipe-Right", "Unseen Webcam Test — Right-Hand Generalization & Oblique Views", [
-            "test_sr_04_front.mp4", "test_sr_06_oblique.mp4",
-            "test_sr_07_oblique.mp4", "test_sr_08_hard_oblique.mp4",
-        ], "Swipe-Right"),
-        ("Class: Clap (Failure Analysis)", "Unseen Seated Webcam Clap — Wrist-Height Domain Shift", [
+        ("Class: Clap (Play / Pause)", "Unseen Seated Webcam Test — Front & Oblique 35 deg (9/9 PASS)", [
             "test_clap_01_front.mp4", "test_clap_02_front.mp4",
-            "test_clap_04_front.mp4", "test_clap_06_oblique.mp4",
-        ], "Clap [FAIL]"),
-        ("Failure Cases: Swipe-Right", "Repeated-Swipe Return-Stroke Reversals", [
-            "test_sr_01_front.mp4", "test_sr_02_front.mp4", "test_sr_05_oblique.mp4",
-        ], "Swipe-Right [FAIL]"),
+            "test_clap_06_oblique.mp4", "test_clap_08_oblique.mp4",
+        ], "Clap"),
+        ("Class: Swipe-Left (Previous)", "Unseen Webcam Test — Front, Oblique 35 deg & 55 deg (7/7 PASS)", [
+            "test_sl_01_front.mp4", "test_sl_03_front.mp4",
+            "test_sl_04_oblique.mp4", "test_sl_07_hard_oblique.mp4",
+        ], "Swipe-Left"),
+        ("Class: Swipe-Right (Next)", "Unseen Webcam Test — Right-Hand Generalization (Front & Oblique)", [
+            "test_sr_02_front.mp4", "test_sr_04_front.mp4",
+            "test_sr_06_oblique.mp4", "test_sr_07_oblique.mp4",
+        ], "Swipe-Right"),
+        ("Failure Cases (3 / 24 Clips)", "Return-Stroke Reversal & 55 deg Cross-Body Self-Occlusion", [
+            "test_sr_01_front.mp4", "test_sr_05_oblique.mp4", "test_sr_08_hard_oblique.mp4",
+        ], "FAIL CASE"),
     ]
 
     tmp_dir = Path(out_mp4).parent / "_demo_parts"
@@ -453,10 +453,10 @@ def build_demo_video(ckpt_path=DEFAULT_CKPT, out_mp4=ROOT / "outputs" / "demo_fi
 
     idx = 1
     shot_targets = {
-        "test_sl_01_front.mp4", "test_sl_04_oblique.mp4",
-        "test_sr_04_front.mp4", "test_sr_08_hard_oblique.mp4",
         "test_clap_01_front.mp4", "test_clap_06_oblique.mp4",
-        "test_sr_01_front.mp4", "test_sr_05_oblique.mp4",
+        "test_sl_04_oblique.mp4", "test_sl_07_hard_oblique.mp4",
+        "test_sr_04_front.mp4", "test_sr_06_oblique.mp4",
+        "test_sr_01_front.mp4", "test_sr_08_hard_oblique.mp4",
     }
     for title, subtitle, fnames, tag_prefix in sections:
         card = tmp_dir / f"{idx:02d}_card.mp4"

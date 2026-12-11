@@ -196,12 +196,32 @@ def feat_upper_vel(w):
     return np.concatenate([pos, vel], axis=-1)
 
 
+def feat_upper_vel_pair(w):
+    """upper_vel (72ch) + 6 vertical-height-invariant bimanual wrist interaction channels -> (N, L, 78):
+    - 3D relative vector (L_WR - R_WR) [3ch]
+    - Euclidean inter-wrist distance ||L_WR - R_WR|| [1ch]
+    - 1st-order inter-wrist distance velocity Δd [1ch]
+    - Symmetric horizontal velocity product (ΔL_WR.x * -ΔR_WR.x) [1ch]"""
+    u = _canonicalize_upper(w)  # (N, L, 12, 3); idx 4 = L_WR (15), idx 5 = R_WR (16)
+    pos = u.reshape(u.shape[0], u.shape[1], -1)
+    vel = np.diff(pos, axis=1, prepend=pos[:, :1])
+    lwr, rwr = u[:, :, 4, :], u[:, :, 5, :]
+    rel = lwr - rwr
+    dist = np.linalg.norm(rel, axis=-1, keepdims=True)
+    d_vel = np.diff(dist, axis=1, prepend=dist[:, :1])
+    dlx = np.diff(lwr[..., 0:1], axis=1, prepend=lwr[:, :1, 0:1])
+    drx = np.diff(rwr[..., 0:1], axis=1, prepend=rwr[:, :1, 0:1])
+    sym_vx = dlx * (-drx)
+    return np.concatenate([pos, vel, rel, dist, d_vel, sym_vx], axis=-1)
+
+
 FEATURES = {
     "xyz": feat_xyz,
     "canon": feat_canon,
     "kin": feat_kin,
     "upper_norm": feat_upper_norm,
     "upper_vel": feat_upper_vel,
+    "upper_vel_pair": feat_upper_vel_pair,
 }
 
 
