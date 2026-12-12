@@ -11,4 +11,3 @@
 | exp8 | Backbone: Conv2(k=5) -> 4-branch Multi-Scale Dilated TCN (d=1,2,4 + MaxPool + Residual) | (30, 72) | 0.914 ± 0.002 | 0.907 ± 0.003 | 0.938 ± 0.000 | 0.972 | 0.059 |
 | exp9 | Bimanual geometry: add height-invariant wrist interaction channels (L_WR-R_WR, ||d||, Δd, sym_vx -> 30x78) | (30, 78) | 0.903 ± 0.017 | 0.897 ± 0.018 | 0.944 ± 0.026 | 0.968 | 0.065 |
 | exp10 | Calibration: CrossEntropy label_smoothing=0.05 on Exp 8 MS-TCN to curb wrong-window overconfidence | (30, 72) | 0.915 ± 0.000 | 0.909 ± 0.002 | 0.958 ± 0.017 | 0.974 | 0.059 |
-| exp11 | Channel regularization: add Dropout1d(0.15) inside stem & MS-TCN block | (30, 72) | 0.924 ± 0.005 | 0.916 ± 0.006 | 0.910 ± 0.010 | 0.927 | 0.003 |

@@ -64,9 +64,6 @@ EXPERIMENTS = {
     "exp10": dict(base="exp8", variant="r30", feature="upper_vel", model="ms_tcn_tpp", flip="swap", scheduler="cosine",
                   label_smoothing=0.05,
                   change="Calibration: CrossEntropy label_smoothing=0.05 on Exp 8 MS-TCN to curb wrong-window overconfidence"),
-    "exp11": dict(base="exp10", variant="r30", feature="upper_vel", model="ms_tcn_tpp", flip="swap", scheduler="cosine",
-                  label_smoothing=0.05, conv_dropout=0.15,
-                  change="[Rejected] Channel regularization: Dropout1d(0.15) underfits 30K MS-TCN (Clip Acc 0.958->0.910)"),
 }
 
 

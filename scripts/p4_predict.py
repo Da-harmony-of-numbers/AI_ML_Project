@@ -447,7 +447,7 @@ def build_demo_video(ckpt_path=DEFAULT_CKPT, out_mp4=ROOT / "outputs" / "demo_fi
     parts = []
 
     intro = tmp_dir / "00_intro.mp4"
-    _make_title_card(intro, "Touchless Media Gesture Controller",
+    _make_title_card(intro, "motion-cognition inference for touchless media",
                      "Unseen Direct-Filmed Test Demo (Clap / Swipe-Left / Swipe-Right)", sec=2.2)
     parts.append(intro)
 

@@ -20,8 +20,8 @@ RES = ROOT / "results"
 FIG = RES / "figures"
 FIG.mkdir(parents=True, exist_ok=True)
 
-EXPS = ["exp0", "exp1", "exp2", "exp3", "exp4", "exp5", "exp6", "exp7", "exp8", "exp9", "exp10", "exp11"]
-REJECTED = {"exp9", "exp11"}
+EXPS = ["exp0", "exp1", "exp2", "exp3", "exp4", "exp5", "exp6", "exp7", "exp8", "exp9", "exp10"]
+REJECTED = {"exp9"}
 EXP_SHORT = {
     "exp0": "E0\nBase",
     "exp1": "E1\n30Hz",
@@ -34,7 +34,6 @@ EXP_SHORT = {
     "exp8": "E8\nMS-TCN",
     "exp9": "E9*\n(Rej)",
     "exp10": "E10\n+LS(Final)",
-    "exp11": "E11*\n(Rej)",
 }
 CLASSES = ["Clap", "Swipe-Left", "Swipe-Right"]
 C1, C2, C3, RED = "#257de0", "#f47230", "#00b894", "#d63031"
@@ -129,7 +128,7 @@ def fig1_dataset():
     save(fig, "fig1_dataset.png")
 
 
-# ------------------------------------------------------------------ Fig 2: Causal Progression (Exp 0 -> Exp 11)
+# ------------------------------------------------------------------ Fig 2: Causal Progression (Exp 0 -> Exp 10)
 def fig2_progression():
     M = {e: metrics(e) for e in EXPS}
     x = np.arange(len(EXPS))
@@ -167,7 +166,7 @@ def fig2_progression():
     ax.set_ylim(0.64, 1.04)
     ax.set_ylabel("Score (5-fold person-level CV, 3 seeds)")
     ax.legend(loc="lower right", fontsize=8.3)
-    ax.set_title("Figure 2. Causal experiment chain (Exp 0 -> Exp 11; * = rejected hypothesis; E10 frozen as final model)", loc="left")
+    ax.set_title("Figure 2. Causal experiment chain (Exp 0 -> Exp 10; * = rejected hypothesis; E10 frozen as final model)", loc="left")
     save(fig, "fig2_progression.png")
 
     NUM["progression"] = {
@@ -453,10 +452,6 @@ def write_experiments_md():
          "과신 억제 정규화: `Exp 8` + `CrossEntropyLoss(label_smoothing=0.05)` (`+0` params)",
          f"**Win F1 `{M['exp10']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp10']['metrics']['window_macro_f1']['std']:.3f}`**, **Clip `{M['exp10']['metrics']['clip_acc']['mean']:.3f}`** (`Win Acc 0.915±0.000`, 과신 `28.6%`)",
          "**채택 및 최종 동결 (`final_model.pth`)**: 오답 평균 확신도 최저(`0.666`)로 낮추며 클립 정확도 `95.8%`(전신 `95.8%`, 상반신 `95.8%`) 달성"),
-        ("exp11", "*(가설 검증)* `Exp 10`의 `MS-TCN` 내부에 채널 단위 `Dropout1d(0.15)` 추가 시 추가 일반화 여부",
-         "`[기각]` `Exp 10` + Stem 및 `MS-TCN` 블록 뒤 `Dropout1d(0.15)` 추가",
-         f"Win F1 `{M['exp11']['metrics']['window_macro_f1']['mean']:.3f}`, **Clip `{M['exp11']['metrics']['clip_acc']['mean']:.3f}` (`-4.8%p` 하락)**, `train_acc 0.927`",
-         "**가설 기각 (`Exp 10` 확정)**: 각 분기가 이미 `16`채널로 좁은 `30.4K` 초경량 모델에 추가 드롭아웃이 과소적합을 유발해 `Smart-TV` 클립 정확도 하락(`93.8%→81.2%`) → **`Exp 10` 최종 동결 확정**"),
     ]
     lines = [
         "# Causal Experiment Log (5-Fold Person-Level CV × 3 Seeds, Symmetric 48-Clip Benchmark)",

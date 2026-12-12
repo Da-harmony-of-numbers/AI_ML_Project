@@ -1,6 +1,6 @@
-# 실험 분석 및 독립 테스트 실패 고찰 (Touchless Media Gesture Controller)
+# 실험 분석 및 독립 테스트 실패 고찰 (final-project : motion-cognition inference for touchless media)
 
-본 문서는 비접촉 발표·미디어 제스처 컨트롤러(`Clap` / `Swipe-Left` / `Swipe-Right`)의 대칭형 데이터셋 설계, 5-fold 사람 단위 교차검증 인과 실험(`Exp 0 → Exp 11`, 최종 동결 `Exp 10`: `MS-TCN + TPP + Label Smoothing`), 그리고 24개 독립 직접 촬영 웹캠 테스트셋 평가(`Clip Acc 87.5%`, `Window Acc 83.8%`) 및 잔여 실패 사례(`3/24`) 분석을 정리합니다. 모든 수치는 [`results/figures/analysis_numbers.json`](figures/analysis_numbers.json) 및 [`results/test_eval/test_metrics.json`](test_eval/test_metrics.json)과 100% 일치합니다.
+본 문서는 비접촉 미디어 제어 환경(`Clap` / `Swipe-Left` / `Swipe-Right`)을 응용 도메인으로 하는 3D 상반신 동작 인지 추론 모델(`MSTemporalPyramidCNN`)의 대칭형 데이터셋 설계, 5-fold 사람 단위 교차검증 인과 실험(`Exp 0 → Exp 10`, 최종 동결 `Exp 10`: `MS-TCN + TPP + Label Smoothing`), 그리고 24개 독립 직접 촬영 웹캠 테스트셋 평가(`Clip Acc 87.5%`, `Window Acc 83.8%`) 및 잔여 실패 사례(`3/24`) 분석을 정리합니다. 모든 수치는 [`results/figures/analysis_numbers.json`](figures/analysis_numbers.json) 및 [`results/test_eval/test_metrics.json`](test_eval/test_metrics.json)과 100% 일치합니다.
 
 ---
 
@@ -16,7 +16,7 @@
 
 ---
 
-## 2. 제안 모델 아키텍처 및 인과 실험 (`Exp 0 → Exp 11`, `Figure 0, 2~5`)
+## 2. 제안 모델 아키텍처 및 인과 실험 (`Exp 0 → Exp 10`, `Figure 0, 2~5`)
 
 ![Architecture diagram](figures/fig0_architecture.png)
 ![Causal progression](figures/fig2_progression.png)
@@ -32,10 +32,9 @@
 3. **`Exp 6 → Exp 7 → Exp 8` (양손 미러 스왑과 다중 팽창 `MS-TCN`의 도약)**:
    - 학습 `Swipe`의 100% 왼손(`L_WR`) 편향을 깨기 위해 수평 미러 + 방향 라벨 스왑(`SL↔SR`, `Exp 6`)과 `CosineAnnealingLR`(`Exp 7`)을 도입했으나, 단일 `k=5` 층(`RF=0.30s`)만으로는 양손 2배 분포에서 빠른 박수 충격(`0.1s`)과 긴 스와이프 호흡(`0.43s`)을 동시에 분리하기 어려워 `Smart-TV` 정확도가 `81.2%`에 머물렀습니다.
    - `Exp 8`에서 2번째 합성곱 층을 **4분기 병렬 다중 팽창 `MS-TCN` (`d=1, 2, 4` + `MaxPool` + `Residual`)**으로 교체하자, **파라미터는 `44.5K → 30.4K (-31.6%)`로 줄어들면서 Clip Acc `89.6% → 93.8%`, `Smart-TV` 웹캠 `81.2% → 93.8% (+12.6%p)`, 시드 표준편차 `±0.015 → ±0.003`(5배 감소), 전신=상반신 `95.8%` (`0.0%p` 격차)**를 달성했습니다.
-4. **`Exp 9 ~ Exp 11` (가설 검증·기각과 `Label Smoothing` 과신 억제 → `Exp 10` 최종 동결)**:
+4. **`Exp 9 → Exp 10` (가설 검증·기각과 `Label Smoothing` 과신 억제 → `Exp 10` 최종 동결)**:
    - `Exp 9`(수작업 양손 기하 6채널 추가)는 공선성 중복으로 시드 편차가 `±0.003 → ±0.018`로 커져 기각하고 `Exp 8`로 복귀했습니다.
-   - `Exp 10`에서 **`label_smoothing=0.05`**를 적용하자 오답 윈도우 과신 비율(`P(p>0.8 | wrong)`)이 `46.2%(Exp 5) / 31.2%(Exp 8) → 28.6%`(오답 평균 확신도 `0.666`)로 감소하며 단일 오답 윈도우의 클립 역전이 억제되어 **Clip Acc `95.8% ± 1.7%`, Window Acc `91.5% ± 0.0%`**, 파라미터 **`30,435`개(Baseline 대비 `12.8×` 축소)**를 달성했습니다.
-   - `Exp 11`(`Dropout1d(0.15)` 추가)은 `16`채널 병목 분기를 과소적합시켜 Clip Acc가 `95.8% → 91.0%`로 하락했으므로 기각하고 **`Exp 10`을 최종 동결(`checkpoints/final_model.pth`)**했습니다.
+   - `Exp 10`에서 **`label_smoothing=0.05`**를 적용하자 오답 윈도우 과신 비율(`P(p>0.8 | wrong)`)이 `46.2%(Exp 5) / 31.2%(Exp 8) → 28.6%`(오답 평균 확신도 `0.666`)로 감소하며 단일 오답 윈도우의 클립 역전이 억제되어 **Clip Acc `95.8% ± 1.7%`, Window Acc `91.5% ± 0.0%`**, 파라미터 **`30,435`개(Baseline 대비 `12.8×` 축소)**를 달성하여 **`Exp 10`을 최종 동결(`checkpoints/final_model.pth`)**했습니다.
 
 ![Calibration and learning curves](figures/fig3_overfitting.png)
 ![Per-class F1](figures/fig4_per_class_f1.png)

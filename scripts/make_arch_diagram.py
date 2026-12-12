@@ -82,7 +82,7 @@ HTML = """<!DOCTYPE html>
     Architecture: MS-TCN + Temporal Pyramid Network (Exp 10) vs. Baseline ActionMLP (Exp 0)
   </text>
   <text x="36" y="66" font-size="13" fill="#475569">
-    Touchless 3D Pose Gesture Controller (Clap / Swipe-Left / Swipe-Right)  |  Window: 1.0 s @ 30 Hz (T = 30 frames)
+    final-project : motion-cognition inference for touchless media (Clap / Swipe-Left / Swipe-Right)  |  Window: 1.0 s @ 30 Hz (T = 30 frames)
   </text>
 
   <!-- Legend -->

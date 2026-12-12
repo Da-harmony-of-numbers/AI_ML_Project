@@ -1,6 +1,6 @@
-# Touchless Presentation & Media Gesture Controller from 3D Pose (`Clap` / `Swipe-Left` / `Swipe-Right`)
+# final-project : motion-cognition inference for touchless media
 
-MediaPipe BlazePose 3D 키포인트(`pose_world_landmarks`)로 비접촉 발표·미디어 제어용 제스처 3종을 분류합니다. 제공된 베이스라인 `ActionMLP`(`388.7K` params)에서 출발해 시간축 정규화(`30 Hz`), 상반신 어깨 기준 좌표계(`upper_norm`), `Temporal Pyramid Pooling (1+2)`, 1차 관절 속도(`Δp`), 방향 라벨 스왑 미러 증강(`SL↔SR`), `CosineAnnealingLR`, **4분기 다중 팽창 `MS-TCN` 백본**, 그리고 오답 과신 억제용 `Label Smoothing(0.05)`까지 **1회 1요소 인과 실험(`Exp 0 → Exp 11`, 최종 동결 `Exp 10`: `30.4K` params, `12.8×` 경량화)**을 수행했습니다.
+MediaPipe BlazePose 3D 키포인트(`pose_world_landmarks`)로부터 상반신 동작의 시공간 운동학을 인지·추론하여 비접촉 미디어·발표 제어 명령 3종(`Clap` / `Swipe-Left` / `Swipe-Right`)을 분류하는 딥러닝 파이프라인입니다. 제공된 베이스라인 `ActionMLP`(`388.7K` params)에서 출발해 시간축 정규화(`30 Hz`), 상반신 어깨 기준 좌표계(`upper_norm`), `Temporal Pyramid Pooling (1+2)`, 1차 관절 속도(`Δp`), 방향 라벨 스왑 미러 증강(`SL↔SR`), `CosineAnnealingLR`, **4분기 다중 팽창 `MS-TCN` 백본(`MSTemporalPyramidCNN`)**, 그리고 오답 과신 억제용 `Label Smoothing(0.05)`까지 **1회 1요소 인과 실험(`Exp 0 → Exp 10`, 최종 동결 `Exp 10`: `30.4K` params, `12.8×` 경량화)**을 수행했습니다.
 
 | Class (Folder) | 제스처 역할 | 동작 정의 (카메라/시청자 화면 기준) |
 |---|---|---|
@@ -33,7 +33,7 @@ python scripts/p1_2_post_processing.py
 # 2) 피험자(group_id) 단위 5-fold 분할 + 30프레임 슬라이딩 윈도우 생성 (data/dataset/)
 python scripts/p2_create_dataset.py
 
-# 3) 인과 실험 체인 Exp 0~11 전체 학습·평가 (results/, checkpoints/, CPU 약 7분)
+# 3) 인과 실험 체인 Exp 0~10 전체 학습·평가 (results/, checkpoints/, CPU 약 6분)
 python scripts/p3_train_mlp.py --exp all
 
 # 4) 동결된 최종 모델(Exp 10) vs 베이스라인(Exp 0) 독립 테스트셋 평가 (results/test_eval/)
@@ -96,7 +96,6 @@ python scripts/p4_predict.py --build-demo --out outputs/demo_final.mp4 --blur-bg
 | `exp8` | **4분기 다중 팽창 `MS-TCN` (`d=1,2,4+MaxPool`)** | `(30, 72)` | **`30,435`** | `0.907 ± 0.003` | `0.938 ± 0.000` | **`95.8%`** | `31.2%` | **채택** |
 | `exp9` | 수작업 양손 기하 6채널 추가 (`30×78`) | `(30, 78)` | `32,355` | `0.897 ± 0.018` | `0.944 ± 0.026` | `95.8%` | `38.9%` | 기각(`exp8` 복귀) |
 | **`exp10`** | **`Label Smoothing (0.05)` 과신 억제** | **`(30, 72)`** | **`30,435`** | **`0.909 ± 0.002`** | **`0.958 ± 0.017`** | **`95.8%`** | **`28.6%`** | **최종 동결** |
-| `exp11` | 채널 드롭아웃 `Dropout1d(0.15)` 추가 | `(30, 72)` | `30,435` | `0.916 ± 0.006` | `0.910 ± 0.010` | `87.5%` | `30.8%` | 기각(`exp10` 유지) |
 
 ### 4-3. 독립 테스트셋 평가 (`24`개 직접 촬영 웹캠 영상, `148`개 윈도우)
 
@@ -130,7 +129,7 @@ python scripts/p4_predict.py --build-demo --out outputs/demo_final.mp4 --blur-bg
 │   ├── p1_create_raw_keypoints.py   # 영상 → MediaPipe 3D 키포인트 (.npz)
 │   ├── p1_2_post_processing.py      # 30 Hz PTS 리샘플링 및 후처리
 │   ├── p2_create_dataset.py         # 사람(group_id) 단위 5-fold 분할 + 윈도우 생성
-│   ├── p3_train_mlp.py              # Exp 0~11 학습·평가 (ActionMLP, CNN-GAP, CNN-TPP, MS-TCN+TPP)
+│   ├── p3_train_mlp.py              # Exp 0~10 학습·평가 (ActionMLP, CNN-GAP, CNN-TPP, MS-TCN+TPP)
 │   ├── p4_predict.py                # 단일 추론, 독립 테스트 평가(--eval-test), 블러 오버레이(--build-demo)
 │   ├── make_arch_diagram.py         # 딥러닝 레이어 블록 아키텍처 도식 생성 (fig0_architecture.png)
 │   └── analyze_results.py           # 보고서용 그래프 8종(fig1~fig8) 및 experiments.md 생성
@@ -143,6 +142,6 @@ python scripts/p4_predict.py --build-demo --out outputs/demo_final.mp4 --blur-bg
 │   ├── raw_keypoints/               # Clap / Swipe-Left / Swipe-Right 학습 키포인트 (.npz)
 │   ├── test_keypoints/              # 직접 촬영 독립 테스트 키포인트 (.npz)
 │   └── dataset/                     # labels.json, videos.csv (5-fold 분할)
-├── checkpoints/                     # final_model.pth (= exp10), exp0~exp11.pth
-└── results/                         # analysis.md, experiments.md, summary.md, figures/, exp0~exp11/, test_eval/
+├── checkpoints/                     # final_model.pth (= exp10), exp0~exp10.pth
+└── results/                         # analysis.md, experiments.md, summary.md, figures/, exp0~exp10/, test_eval/
 ```
