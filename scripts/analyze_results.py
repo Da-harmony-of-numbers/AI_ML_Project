@@ -108,7 +108,7 @@ def fig1_dataset():
 
     fig, axes = plt.subplots(1, 2, figsize=(9.8, 3.0), gridspec_kw={"width_ratios": [1, 1.2], "wspace": 0.20})
     for ax, M, cols, vmax, title in (
-        (axes[0], A, fr_lbls, 10, "Training / CV set (48 clips, 31 person groups)"),
+        (axes[0], A, fr_lbls, 10, "Training / CV set (48 clips, 24 person groups)"),
         (axes[1], B, view_lbls, 6, "Independent unseen test set (24 webcam clips)"),
     ):
         ax.imshow(M, cmap=BLUES, vmin=0, vmax=vmax, aspect="auto")
@@ -128,75 +128,74 @@ def fig1_dataset():
     save(fig, "fig1_dataset.png")
 
 
-# ------------------------------------------------------------------ Fig 2: Causal Progression (Exp 0 -> Exp 10)
+# ------------------------------------------------------------------ Fig 2: Causal Progression (Exp 0 -> Exp 10, 5-Split x 3-Seed Mean)
 def fig2_progression():
+    MS = json.load(open(RES / "cv_multiseed_splits.json", encoding="utf-8"))["experiments"]
     M = {e: metrics(e) for e in EXPS}
     x = np.arange(len(EXPS))
     adopted_idx = [i for i, e in enumerate(EXPS) if e not in REJECTED]
     fig, ax = plt.subplots(figsize=(11.0, 4.1))
 
     for key, color, label, va_pos in (
-        ("clip_acc", C1, "Clip accuracy (48 clips, 5-fold CV)", "bottom"),
-        ("window_macro_f1", C2, "Window macro-F1 (5-fold CV)", "top"),
+        ("clip_acc", C1, "Clip accuracy (48 clips, 5-split × 3-seed CV)", "bottom"),
+        ("window_macro_f1", C2, "Window macro-F1 (5-split × 3-seed CV; E0=97 raw win)", "top"),
     ):
-        mean = np.array([M[e]["metrics"][key]["mean"] for e in EXPS])
-        std = np.array([M[e]["metrics"][key]["std"] for e in EXPS])
-        # Connect adopted causal chain with solid line
-        ax.plot(x[adopted_idx], mean[adopted_idx], color=color, lw=2.2, zorder=3, label=label)
+        mean = np.array([MS[e][key]["mean"] for e in EXPS])
+        std = np.array([MS[e][key]["split_std"] for e in EXPS])
+        # Separate E0 (raw 97 win, dashed link) from r30 189-win chain (E1..E10)
+        r30_adopted = [i for i in adopted_idx if i >= 1]
+        ax.plot([x[0], x[1]], [mean[0], mean[1]], color=color, lw=1.4, ls=":", alpha=0.65, zorder=2)
+        ax.plot(x[r30_adopted], mean[r30_adopted], color=color, lw=2.2, zorder=3, label=label)
         for i, e in enumerate(EXPS):
-            ss = [s[key] for s in M[e]["per_seed"]]
-            ax.scatter(np.full(len(ss), x[i] - 0.14), ss, s=14, color=color, alpha=0.35, linewidths=0, zorder=2)
+            ss = MS[e][key]["per_split"]
+            ax.scatter(np.full(len(ss), x[i] - 0.14), ss, s=13, color=color, alpha=0.35, linewidths=0, zorder=2)
             is_rej = e in REJECTED
-            ax.errorbar([x[i]], [mean[i]], yerr=[std[i]], color=color, lw=1.6,
+            ax.errorbar([x[i]], [mean[i]], yerr=[std[i]], color=color, lw=1.5,
                         marker="x" if is_rej else ("*" if e == "exp10" else "o"),
                         ms=9 if e == "exp10" else 6.5, capsize=2.8,
                         markerfacecolor="white" if is_rej else color,
                         markeredgecolor=color if is_rej else "white",
                         markeredgewidth=1.5 if is_rej else 1.1, zorder=4)
-            dy = std[i] + 0.011 if va_pos == "bottom" else -(std[i] + 0.013)
+            dy = std[i] + 0.010 if va_pos == "bottom" else -(std[i] + 0.012)
             ax.text(x[i], mean[i] + dy, f"{mean[i]:.3f}", ha="center", va=va_pos,
-                    fontsize=7.5, color=INK2 if is_rej else INK, fontweight="normal" if is_rej else "bold")
-
-    ub = np.array([M[e]["diagnostics"]["clip_acc_by_framing"]["upper_body"]["clip_acc"] for e in EXPS])
-    ax.plot(x[adopted_idx], ub[adopted_idx], color=C3, lw=1.8, ls="--", marker="s", ms=5,
-            markeredgecolor="white", label="Upper-body clip acc (n=24)", zorder=3)
+                    fontsize=7.4, color=INK2 if is_rej else INK, fontweight="normal" if is_rej else "bold")
 
     ax.axvline(9.99, color="#257de0", ls=":", lw=1.3, alpha=0.45)
     ax.set_xticks(x, [EXP_SHORT[e] for e in EXPS])
-    ax.set_ylim(0.64, 1.04)
-    ax.set_ylabel("Score (5-fold person-level CV, 3 seeds)")
-    ax.legend(loc="lower right", fontsize=8.3)
-    ax.set_title("Figure 2. Causal experiment chain (Exp 0 -> Exp 10; * = rejected hypothesis; E10 frozen as final model)", loc="left")
+    ax.set_ylim(0.72, 1.03)
+    ax.set_ylabel("5-Fold Person CV (5 splits × 3 seeds)")
+    ax.legend(loc="lower right", fontsize=8.2)
+    ax.set_title("Figure 2. Multi-split person-level CV (Exp 0 raw [inflated by FPS cue] vs. Exp 1->10 30Hz chain; E10 frozen)", loc="left")
     save(fig, "fig2_progression.png")
 
     NUM["progression"] = {
         e: {
             "adopted": e not in REJECTED,
-            "window_acc": round(M[e]["metrics"]["window_acc"]["mean"], 4),
-            "window_macro_f1": round(M[e]["metrics"]["window_macro_f1"]["mean"], 4),
-            "window_f1_std": round(M[e]["metrics"]["window_macro_f1"]["std"], 4),
-            "clip_acc": round(M[e]["metrics"]["clip_acc"]["mean"], 4),
-            "clip_acc_std": round(M[e]["metrics"]["clip_acc"]["std"], 4),
-            "upper_body_acc": M[e]["diagnostics"]["clip_acc_by_framing"]["upper_body"]["clip_acc"],
-            "full_body_acc": M[e]["diagnostics"]["clip_acc_by_framing"]["full_body"]["clip_acc"],
-            "gap": round(M[e]["metrics"]["gap_train_minus_val"], 4),
-            "overconf_p80": M[e]["diagnostics"]["confidence"]["frac_wrong_over_080"],
-            "mean_conf_wrong": M[e]["diagnostics"]["confidence"]["mean_conf_wrong"],
+            "window_acc": MS[e]["window_acc"]["mean"],
+            "window_macro_f1": MS[e]["window_macro_f1"]["mean"],
+            "window_f1_std": MS[e]["window_macro_f1"]["split_std"],
+            "clip_acc": MS[e]["clip_acc"]["mean"],
+            "clip_acc_std": MS[e]["clip_acc"]["split_std"],
+            "seed42_clip_acc": round(M[e]["metrics"]["clip_acc"]["mean"], 4),
+            "seed42_window_f1": round(M[e]["metrics"]["window_macro_f1"]["mean"], 4),
+            "gap": round(MS[e]["train_acc"]["mean"] - MS[e]["window_acc"]["mean"], 4),
+            "overconf_p80": MS[e]["overconf_p80"]["mean"],
+            "mean_conf_wrong": MS[e]["mean_conf_wrong"]["mean"],
         } for e in EXPS
     }
 
 
 # ------------------------------------------------------------------ Fig 3: Overconfidence Calibration & Learning Curves
 def fig3_overfitting():
-    M = {e: metrics(e) for e in EXPS}
+    MS = json.load(open(RES / "cv_multiseed_splits.json", encoding="utf-8"))["experiments"]
     fig, axes = plt.subplots(1, 2, figsize=(10.8, 3.6), gridspec_kw={"width_ratios": [1.05, 1.25], "wspace": 0.25})
 
-    # Left: Wrong-window overconfidence P(p > 0.80 | wrong) & mean wrong confidence across CNN evolution
+    # Left: Wrong-window overconfidence P(p > 0.80 | wrong) & mean wrong confidence across 5-split CNN evolution
     ax = axes[0]
     chain = ["exp5", "exp6", "exp7", "exp8", "exp10"]
     lbls = ["E5\nTPP+Vel", "E6\n+Mirror", "E7\n+CosLR", "E8\nMS-TCN", "E10\n+LS(0.05)"]
-    p80 = [M[e]["diagnostics"]["confidence"]["frac_wrong_over_080"] * 100 for e in chain]
-    mpw = [M[e]["diagnostics"]["confidence"]["mean_conf_wrong"] * 100 for e in chain]
+    p80 = [MS[e]["overconf_p80"]["mean"] * 100 for e in chain]
+    mpw = [MS[e]["mean_conf_wrong"]["mean"] * 100 for e in chain]
     xc = np.arange(len(chain))
     ax.bar(xc, p80, width=0.48, color="#f4a261", edgecolor="white", label="Wrong windows with conf > 80% (%)")
     ax.plot(xc, mpw, color=C1, lw=2.2, marker="o", ms=6.5, label="Mean confidence on wrong windows (%)")
@@ -204,14 +203,14 @@ def fig3_overfitting():
         ax.text(i, v + 1.5, f"{v:.1f}%", ha="center", va="bottom", fontsize=8, fontweight="bold", color=INK)
     ax.set_xticks(xc, lbls)
     ax.set_ylim(0, 88)
-    ax.set_ylabel("Percentage (%)")
+    ax.set_ylabel("Percentage (%, 5-split mean)")
     ax.legend(loc="upper right", fontsize=7.6)
     ax.set_title("Overconfidence reduction (Exp 5 -> Exp 10)", loc="left")
 
     # Right: Learning curves
     ax = axes[1]
     for e, color, name in (
-        ("exp0", "#7f8c8d", "Exp 0 ActionMLP (388.7K params)"),
+        ("exp0", "#7f8c8d", "Exp 0 ActionMLP (388.7K params, raw 97w)"),
         ("exp7", C3, "Exp 7 Single-Scale CNN-TPP (44.5K params)"),
         ("exp10", C1, "Exp 10 Final MS-TCN + TPP + LS (30.4K params)"),
     ):
@@ -222,9 +221,9 @@ def fig3_overfitting():
     ax.set_xlabel("Epoch")
     ax.set_ylabel("Window accuracy")
     ax.set_ylim(0.40, 1.03)
-    ax.legend(loc="lower right", fontsize=8)
+    ax.legend(loc="lower right", fontsize=7.8)
     ax.set_title("Learning curves (5 folds x 3 seeds; dashed = train)", loc="left")
-    fig.suptitle("Figure 3. Calibration & efficiency: MS-TCN + Label Smoothing cuts params 12.8x and curbs overconfidence (46.2% -> 28.6%)",
+    fig.suptitle("Figure 3. Calibration & efficiency: MS-TCN + Label Smoothing cuts params 12.8x and curbs overconfidence (46.3% -> 26.1%)",
                  x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.04)
     save(fig, "fig3_overfitting.png")
 
@@ -355,7 +354,7 @@ def fig7_domain_alignment():
     ax.legend(loc="lower right", fontsize=7.2, frameon=True, facecolor="white", framealpha=0.92, edgecolor="#dddddd")
 
     ax = axes[1]
-    stages = ["Before Balancing\n(Full-body Clap only)", "After Symmetric Clap\n+ MS-TCN + LS (Exp 10)"]
+    stages = ["1st Freeze (Exp 7)\nFull-body Clap only", "2nd Freeze (Exp 10)\nSymmetric Clap + MS-TCN"]
     clap_rec = [0.0, 100.0]
     all_acc = [45.8, 87.5]
     xp = np.arange(2)
@@ -371,7 +370,7 @@ def fig7_domain_alignment():
     ax.legend(loc="upper left", fontsize=7.8)
     ax.set_title("B. Impact of eliminating framing shortcut", loc="left", fontsize=9.3)
 
-    fig.suptitle("Figure 7. Eliminating the full-body vs. webcam framing shortcut lifted unseen Seated Clap from 0% (0/9) to 100% (9/9)",
+    fig.suptitle("Figure 7. Post-1st-freeze diagnosis & symmetric Clap fix lifted Seated Clap from 0% (0/9) to 100% (9/9)",
                  x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.04)
     save(fig, "fig7_failure_domain_shift.png")
 
@@ -406,57 +405,59 @@ def fig8_failures():
 
 
 def write_experiments_md():
-    M = {e: metrics(e) for e in EXPS}
+    MS = json.load(open(RES / "cv_multiseed_splits.json", encoding="utf-8"))["experiments"]
     rows = [
-        ("exp0", "출발점 확인 (`15/30 fps` 혼재, 하체 포함 `33`관절 `99`차원)",
+        ("exp0", "출발점 확인 (`15/30 fps` 혼재 `97`윈도우, 하체 포함 `33`관절 `99`차원)",
          "제공 Baseline: `raw` fps, `30×99`, `ActionMLP` (`388.7K` params)",
-         f"Win F1 `{M['exp0']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp0']['metrics']['window_macro_f1']['std']:.3f}`, Clip `{M['exp0']['metrics']['clip_acc']['mean']:.3f}` (Smart-TV 웹캠 `75.0%`)",
-         "소스별 FPS 불일치로 `15 fps` 30프레임이 `2.0s`를 덮어 실시간 `30 fps` 웹캠과 시간 스케일 왜곡 발생 → `30 Hz` 통일 필요"),
-        ("exp1", "소스별 FPS 차이(`15/30 fps`) 및 클래스별 윈도우 불균형(`[55,21,21]`)",
-         "`raw → r30` (`30 Hz` PTS 리샘플링, `1.0 s` 윈도우 통일)",
-         f"Win F1 `{M['exp1']['metrics']['window_macro_f1']['mean']:.3f}` (`-0.125`), Clip `{M['exp1']['metrics']['clip_acc']['mean']:.3f}` (상반신 `70.8%`, `SL→SR` `23`건)",
-         "필수 시간 정규화가 숨겨진 결함을 노출: `1.0 s` 분할 시 상반신 클립(`24`개)의 화면 밖 하체(`23~32`) 가상 좌표 노이즈가 급증 → 상반신 어깨 좌표계 필요"),
-        ("exp2", "`r30`에서 화면 밖 골반 원점·하체 가상 좌표 노이즈로 상반신 정확도 `70.8%` 저하",
+         f"Clip `{MS['exp0']['clip_acc']['mean']:.3f}±{MS['exp0']['clip_acc']['split_std']:.3f}`, Win F1 `{MS['exp0']['window_macro_f1']['mean']:.3f}*` (`raw 97w` 비교 불가, 과신 `63.3%`)",
+         "상반신 `30fps`=YouTube `Clap`, `15fps`=Smart-TV `Swipe`인 출처·FPS 지름길로 CV는 높으나 실시간 `30fps` 웹캠에서 `74%`를 `Clap`으로 오판 → `30 Hz` 통일 필수"),
+        ("exp1", "소스별 FPS 차이(`15/30 fps`)로 인한 시간 스케일 왜곡 및 FPS 지름길 의존",
+         "`raw → r30` (`30 Hz` PTS 리샘플링, `1.0 s`=`30f`, `189`윈도우 통일)",
+         f"Clip `{MS['exp1']['clip_acc']['mean']:.3f}±{MS['exp1']['clip_acc']['split_std']:.3f}`, Win F1 `{MS['exp1']['window_macro_f1']['mean']:.3f}±{MS['exp1']['window_macro_f1']['split_std']:.3f}`",
+         "FPS 지름길이 제거되고 `1.0 s` 단위로 세분화되면서 상반신 클립(`24`개)의 화면 밖 하체(`23~32`) 가상 좌표 노이즈가 그대로 노출 → 상반신 어깨 좌표계 필요"),
+        ("exp2", "`r30`에서 화면 밖 골반 원점·하체 가상 좌표 노이즈로 인한 성능 저하",
          "`xyz(30×99) → upper_norm(30×36)` (상반신 `12`관절, 어깨 원점·어깨너비 스케일·어깨선 yaw 정렬)",
-         f"Win F1 `{M['exp2']['metrics']['window_macro_f1']['mean']:.3f}` (`+0.169`), Clip `{M['exp2']['metrics']['clip_acc']['mean']:.3f}` (전신 `100%`, 상반신 `87.5%`)",
-         "하체 노이즈 제거로 대폭 개선; 단 Flatten MLP(`146.8K`)는 시간 이동 불변성이 없고 오답 과신(`37.5% > 0.8`) 존재 → 1D CNN 전환"),
-        ("exp3", "Flatten MLP의 프레임 인덱스 고정 가중치 및 시간 이동 취약성 해소",
+         f"Clip `{MS['exp2']['clip_acc']['mean']:.3f}±{MS['exp2']['clip_acc']['split_std']:.3f}`, Win F1 `{MS['exp2']['window_macro_f1']['mean']:.3f}±{MS['exp2']['window_macro_f1']['split_std']:.3f}` (`+0.119`)",
+         "하체 노이즈 제거로 5개 분할 모두 급반등; 단 Flatten MLP(`146.8K`)는 프레임 인덱스 고정 가중치(이동 불변성 부재) 및 오답 과신(`43.4%`) 존재 → 1D CNN 전환"),
+        ("exp3", "Flatten MLP의 프레임 위치별 고정 가중치 및 시간 이동 취약성 해소",
          "`ActionMLP → 1D Temporal CNN (GAP)` (`32.6K` params)",
-         f"Win F1 `{M['exp3']['metrics']['window_macro_f1']['mean']:.3f}`, Clip `{M['exp3']['metrics']['clip_acc']['mean']:.3f}`, `gap 0.042` (`SL→SR` `7`건 최다)",
-         "파라미터 `4.5×` 감축 및 과적합 절반 축소(`0.073→0.042`); 그러나 `GAP(1)`가 시작→종료 순서를 평균 내어 좌우 스와이프 반전 오류 유발"),
+         f"Clip `{MS['exp3']['clip_acc']['mean']:.3f}±{MS['exp3']['clip_acc']['split_std']:.3f}`, Win F1 `{MS['exp3']['window_macro_f1']['mean']:.3f}±{MS['exp3']['window_macro_f1']['split_std']:.3f}`",
+         "파라미터 `4.5×` 감축 및 시간 이동 불변성 확보; 그러나 전역 평균 `GAP(1)`이 시작→종료 순서를 지워 좌우 스와이프 방향 역전 유발 → `TPP` 도입"),
         ("exp4", "`GAP(1)`의 전역 평균으로 인한 `Swipe-Left ↔ Swipe-Right` 시간 순서 소실",
-         "아키텍처 수정 #1: `GAP(1) → Temporal Pyramid Pooling (1+2 bins)` (`+384` params)",
-         f"Win F1 `{M['exp4']['metrics']['window_macro_f1']['mean']:.3f}` (`+0.004`), 상반신 Clip `87.5% → 91.7%` (`Smart-TV` `+6.3%p`)",
-         "전반/후반 분할 풀링으로 상반신 스와이프 정확도 상승; 짧은 `1.0 s` 윈도우 내 방향 대비를 더 직접 주기 위해 1차 속도 `Δp` 추가"),
+         "풀링 수정 #1: `GAP(1) → Temporal Pyramid Pooling (1+2 bins)` (`+384` params)",
+         f"Clip `{MS['exp4']['clip_acc']['mean']:.3f}±{MS['exp4']['clip_acc']['split_std']:.3f}` (`+2.9%p`), Win F1 `{MS['exp4']['window_macro_f1']['mean']:.3f}±{MS['exp4']['window_macro_f1']['split_std']:.3f}` (`+0.014`)",
+         "전반/후반 분할 풀링으로 5-분할 평균 클립 정확도 `+2.9%p` 개선; 짧은 `1.0 s` 윈도우 내 순간 이동 부호를 직접 제공하기 위해 1차 속도 `Δp` 추가"),
         ("exp5", "위치 좌표만으로는 윈도우 중간 진입 시 순간 이동 방향(부호) 구분이 간접적임",
          "특징 물리량: `upper_norm(30×36) → upper_vel(30×72)` (위치 + 1차 프레임 속도 `Δp`)",
-         f"Win F1 `{M['exp5']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp5']['metrics']['window_macro_f1']['std']:.3f}` (`+0.021`), Win Acc `0.919`",
-         "부호 있는 손목 속도(`Δx`)로 윈도우 F1 최고치 경신; 단 학습 `Swipe` 100%가 왼손(`L_WR`) 편향이라 실제 오른손 사용자 일반화 불가"),
+         f"Clip `{MS['exp5']['clip_acc']['mean']:.3f}±{MS['exp5']['clip_acc']['split_std']:.3f}` (`seed42` Win F1 `0.827→0.886`), 과신 `46.3%`",
+         "부호 있는 손목 속도(`Δx`) 제공; 그러나 학습 `Swipe` 32개 전수가 왼손(`L_WR`)이라 '오른손(`R_WR`) 움직임=Clap' 숏컷이 남아 오른손 일반화 불가"),
         ("exp6", "학습셋 `Swipe` 100% 왼손(`L_WR`) 편향 → 오른손(`R_WR`) 스와이프 일반화 불가",
          "도메인 증강: 학습 fold 한정 수평 미러 + 방향 라벨 스왑 (`Swipe-Left ↔ Swipe-Right`, `Clap` 유지)",
-         f"Win F1 `{M['exp6']['metrics']['window_macro_f1']['mean']:.3f}` (`-0.046`), Clip `{M['exp6']['metrics']['clip_acc']['mean']:.3f}`",
-         "양손 불변성을 부여하기 위해 학습 분포가 2배(양손)로 넓어지면서 고정 `lr=1e-3`과 단일 스케일 CNN 용량에서 수렴 진동 발생 → CosineLR 안정화"),
+         f"Clip `{MS['exp6']['clip_acc']['mean']:.3f}±{MS['exp6']['clip_acc']['split_std']:.3f}` (`+1.2%p`), Win F1 `{MS['exp6']['window_macro_f1']['mean']:.3f}±{MS['exp6']['window_macro_f1']['split_std']:.3f}` (`+0.014`)",
+         "양손 불변성 확보 및 다중 분할 평균 상승; 단 `2×` 양손 분포에서 고정 `lr=1e-3` 후반부 수렴 진동이 남아 `CosineAnnealingLR` 도입"),
         ("exp7", "`2×` 양손 미러 증강 데이터에서 고정 학습률(`1e-3`)의 후반부 수렴 진동",
-         "하이퍼파라미터: 고정 `Adam(1e-3) → CosineAnnealingLR(1e-3 → 0)`",
-         f"Win F1 `{M['exp7']['metrics']['window_macro_f1']['mean']:.3f}` (`+0.032`), Clip `{M['exp7']['metrics']['clip_acc']['mean']:.3f}` (`Smart-TV` `81.2%`)",
-         "수렴 회복 확인; 그러나 단일 `k=5` 층(`RF=0.30s`)만으로는 상반신 박수 충돌(`0.1s`)과 긴 스와이프(`0.43s`)를 동시에 분리하기 부족 → 다중 팽창 `MS-TCN` 도입"),
-        ("exp8", "단일 `Conv2(k=5, RF=0.30s)`의 고정 시간 스케일 한계 (`Smart-TV` `81.2%`, 시드 편차 `±0.015`)",
-         "아키텍처 수정 #2: `Conv2` → **4분기 다중 팽창 `MS-TCN` (`d=1,2,4 + MaxPool + Residual`, `30.4K` params)**",
-         f"**Win F1 `{M['exp8']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp8']['metrics']['window_macro_f1']['std']:.3f}`**, **Clip `{M['exp8']['metrics']['clip_acc']['mean']:.3f}`** (`Smart-TV` **`93.8%`**, 전신=상반신 `95.8%`)",
-         "파라미터 `32%` 감축에도 클립 `+4.2%p`, 웹캠 `+12.6%p` 급등 및 시드 편차 5배 축소(`±0.003`)! 다음으로 수작업 양손 기하 채널 필요성 검증"),
-        ("exp9", "*(가설 검증)* 양손 상대 거리·대칭 속도 수작업 채널(`+6ch`) 추가 시 박수·스와이프 분리 개선 여부",
+         "스케줄러: 고정 `Adam(1e-3) → CosineAnnealingLR(1e-3 → 0, 30ep)`",
+         f"Win F1 `{MS['exp7']['window_macro_f1']['mean']:.3f}±{MS['exp7']['window_macro_f1']['split_std']:.3f}`, Clip `{MS['exp7']['clip_acc']['mean']:.3f}`, 과신 `42.8%→34.7%`",
+         "윈도우 F1 상승 및 오답 과신 `-8.1%p` 안정화 *(1차 동결 시점 백본)*; 상반신 박수 충돌(`0.1s`)과 긴 스와이프(`0.43s`) 동시 분리를 위해 `MS-TCN` 도입"),
+        ("exp8", "단일 `Conv2(k=5, RF=0.30s)`의 고정 시간 수용영역 한계",
+         "아키텍처 수정 #2: `Conv2` → **4분기 다중 팽창 `MS-TCN` (`d=1,2,4 + MaxPool + Residual`, `30.4K`)**",
+         f"**Clip `{MS['exp8']['clip_acc']['mean']:.3f}±{MS['exp8']['clip_acc']['split_std']:.3f}`**, **Win F1 `{MS['exp8']['window_macro_f1']['mean']:.3f}`** (파라미터 `-31.6%`)",
+         "파라미터를 `44.5K→30.4K`로 `31.6%` 줄이면서도 다중 시간 스케일 분리로 클립·윈도우 성적 동반 개선; 다음으로 수작업 양손 기하 채널 검증"),
+        ("exp9", "*(가설 검증)* 양손 상대 거리·대칭 속도 수작업 채널(`+6ch`) 추가 시 개선 여부",
          "`[기각]` `upper_vel(72) → upper_vel_pair(78)` (`L_WR−R_WR`, `‖d‖`, `Δd`, `sym_vx` 추가)",
-         f"Win F1 `{M['exp9']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp9']['metrics']['window_macro_f1']['std']:.3f}` (`-0.010`, std `6×` 증가), 과신 `38.9%`",
-         "**가설 기각 (`Exp 8` 복귀)**: 이미 상반신 `Clap`이 `100%`인 상태에서 공선성 파생 채널이 시드 분산만 키움 → `Exp 8` 유지 후 과신(`31.2%`) 억제 진행"),
-        ("exp10", "`Exp 8` 오답 윈도우의 `31.2%`가 확신도 `0.8` 초과 → 클립 평균 시 단일 오답이 전체 판정 역전",
-         "과신 억제 정규화: `Exp 8` + `CrossEntropyLoss(label_smoothing=0.05)` (`+0` params)",
-         f"**Win F1 `{M['exp10']['metrics']['window_macro_f1']['mean']:.3f}±{M['exp10']['metrics']['window_macro_f1']['std']:.3f}`**, **Clip `{M['exp10']['metrics']['clip_acc']['mean']:.3f}`** (`Win Acc 0.915±0.000`, 과신 `28.6%`)",
-         "**채택 및 최종 동결 (`final_model.pth`)**: 오답 평균 확신도 최저(`0.666`)로 낮추며 클립 정확도 `95.8%`(전신 `95.8%`, 상반신 `95.8%`) 달성"),
+         f"Win F1 `{MS['exp9']['window_macro_f1']['mean']:.3f}` (`-0.009` 하락), 과신 `34.6%→37.5%` 악화",
+         "**가설 기각 (`Exp 8` 복귀)**: 기존 좌표·속도와 공선성인 파생 채널이 윈도우 F1을 떨어뜨리고 과신을 키워 배제함 → `Exp 8`에 과신 억제 적용"),
+        ("exp10", "`Exp 8` 오답 윈도우의 `34.6%`가 확신도 `0.8` 초과 → 클립 평균 시 단일 오답 역전 위험",
+         "확신도 보정 정규화: `Exp 8` + `CrossEntropyLoss(label_smoothing=0.05)` (`+0` params)",
+         f"**Clip `{MS['exp10']['clip_acc']['mean']:.3f}±{MS['exp10']['clip_acc']['split_std']:.3f}`**, **Win F1 `{MS['exp10']['window_macro_f1']['mean']:.3f}`**, **과신 `26.1%±3.1%`**",
+         "**채택 및 2차 최종 동결 (`final_model.pth`)**: CNN 최고 다중분할 클립 정확도(`91.0%`) 및 최저 오답 과신율(`26.1%`, 평균 `0.666`) 달성"),
     ]
     lines = [
-        "# Causal Experiment Log (5-Fold Person-Level CV × 3 Seeds, Symmetric 48-Clip Benchmark)",
+        "# Causal Experiment Log (5-Fold Person-Level CV: 5 Split Seeds × 3 Model Seeds on 24 True Person Groups)",
         "",
-        "| Exp | 1. 진단 (Diagnosis) | 2. 바꾼 것 (딱 1가지) | 3. 결과 (5-Fold CV) | 4. 해석 및 채택/기각 결정 |",
+        "> 참고: `48`개 소표본(`1 clip = 2.1%p`)에서 단일 분할 운을 배제하기 위해 5개 분할 시드(`0~4`) × 3개 모델 시드(`0~2`, 실험당 75회 학습) 평균±분할 표준편차를 보고합니다. `Exp 0`은 `raw` 프레임레이트(`97`윈도우) 및 출처·FPS 교란(`30fps=YouTube Clap`, `15fps=Smart-TV Swipe`)이 포함된 기준선이므로 `30 Hz` `189`윈도우 체인(`Exp 1~10`)과 윈도우 지표를 직접 비교할 수 없습니다.",
+        "",
+        "| Exp | 1. 진단 (Diagnosis) | 2. 바꾼 것 (딱 1가지) | 3. 결과 (5-Split × 3-Seed CV) | 4. 해석 및 채택/기각 결정 |",
         "|---|---|---|---|---|",
     ]
     for e, d, c, r, i in rows:

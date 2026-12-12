@@ -320,8 +320,8 @@ HTML = """<!DOCTYPE html>
   <text x="236" y="614" font-size="11.6" fill="#334155">
     Mirror + Label Swap (SL↔SR)  ·  CosineAnnealingLR (30 ep)  ·  Label Smoothing (0.05)   |
   </text>
-  <text x="826" y="614" font-size="12" font-weight="800" fill="#1d4ed8">
-    5-Fold CV Clip 95.8% (Win F1 0.909±0.002)  ·  Unseen Test Clip 87.5% (21/24, Clap 100%, SL 100%)
+  <text x="802" y="614" font-size="11.6" font-weight="800" fill="#1d4ed8">
+    5-Split Person CV Clip 91.0%±3.7% (Overconf 26.1%)  ·  Unseen Test Clip 87.5% (21/24, McNemar p=0.004)
   </text>
 
   <!-- ==================== BOTTOM CARD: BASELINE ACTIONMLP ==================== -->
