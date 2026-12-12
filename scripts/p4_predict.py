@@ -4,7 +4,7 @@ Usage:
   1) Single keypoint file (terminal + optional Viser 3D viewer):
        python scripts/p4_predict.py --input data/test_keypoints/Clap/test_clap_01_front.npz --no-viser
 
-  2) One-time independent test evaluation (Baseline Exp 0 vs Frozen Final Model):
+  2) One-time independent test evaluation (Baseline Exp 0 vs Final Design Model):
        python scripts/p4_predict.py --eval-test
 
   3) Single-clip OpenCV MP4 overlay with optional privacy background/face blur:

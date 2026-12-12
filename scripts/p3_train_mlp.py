@@ -39,7 +39,7 @@ BATCH_SIZE = 16
 EPOCHS = 30
 LEARNING_RATE = 0.001
 SEEDS = (0, 1, 2)
-FINAL_EXPERIMENT = "exp10"   # frozen on 5-fold CV (MS-TCN + TPP + Vel + MirrorSwap + CosineLR + LS=0.05)
+FINAL_EXPERIMENT = "exp10"   # final design model selected on 5-fold CV (MS-TCN + TPP + Vel + MirrorSwap + CosineLR + LS=0.05)
 
 # One entry per experiment. Each one changes exactly one thing relative to the experiment it builds on.
 EXPERIMENTS = {

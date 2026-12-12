@@ -1,6 +1,6 @@
 # final-project : motion-cognition inference for touchless media
 
-MediaPipe BlazePose 3D 키포인트(`pose_world_landmarks`)로부터 상반신 동작의 시공간 운동학을 인지·추론하여 비접촉 미디어·발표 제어 명령 3종(`Clap` / `Swipe-Left` / `Swipe-Right`)을 분류하는 딥러닝 파이프라인입니다. 제공된 베이스라인 `ActionMLP`(`388.7K` params)에서 출발해 시간축 정규화(`30 Hz`), 상반신 어깨 기준 좌표계(`upper_norm`), `Temporal Pyramid Pooling (1+2)`, 1차 관절 속도(`Δp`), 방향 라벨 스왑 미러 증강(`SL↔SR`), `CosineAnnealingLR`, **4분기 다중 팽창 `MS-TCN` 백본(`MSTemporalPyramidCNN`)**, 그리고 오답 과신 억제용 `Label Smoothing(0.05)`까지 **1회 1요소 인과 실험(`Exp 0 → Exp 10`, 최종 동결 `Exp 10`: `30.4K` params, `12.8×` 경량화)**을 수행했습니다.
+MediaPipe BlazePose 3D 키포인트(`pose_world_landmarks`)로부터 상반신 동작의 시공간 운동학을 인지·추론하여 비접촉 미디어·발표 제어 명령 3종(`Clap` / `Swipe-Left` / `Swipe-Right`)을 분류하는 딥러닝 파이프라인입니다. 제공된 베이스라인 `ActionMLP`(`388.7K` params)에서 출발해 시간축 정규화(`30 Hz`), 상반신 어깨 기준 좌표계(`upper_norm`), `Temporal Pyramid Pooling (1+2)`, 1차 관절 속도(`Δp`), 방향 라벨 스왑 미러 증강(`SL↔SR`), `CosineAnnealingLR`, **4분기 다중 팽창 `MS-TCN` 백본(`MSTemporalPyramidCNN`)**, 그리고 오답 과신 억제용 `Label Smoothing(0.05)`까지 **1회 1요소 인과 실험(`Exp 0 → Exp 10`, 최종 설계 모델 `Exp 10`: `30.4K` params, `12.8×` 경량화)**을 수행했습니다.
 
 | Class (Folder) | 제스처 역할 | 동작 정의 (카메라/시청자 화면 기준) |
 |---|---|---|
@@ -36,7 +36,7 @@ python scripts/p2_create_dataset.py
 # 3) 인과 실험 체인 Exp 0~10 전체 학습·평가 (results/, checkpoints/)
 python scripts/p3_train_mlp.py --exp all
 
-# 4) 동결된 최종 모델(Exp 10) vs 베이스라인(Exp 0) 독립 테스트셋 평가 (results/test_eval/)
+# 4) 최종 설계 모델(Exp 10) vs 베이스라인(Exp 0) 독립 테스트셋 평가 (results/test_eval/)
 python scripts/p4_predict.py --eval-test
 
 # 5) 아키텍처 다이어그램 및 분석 그래프 8종 재생성 (results/figures/, results/experiments.md)
@@ -75,7 +75,7 @@ python scripts/p4_predict.py --build-demo --out outputs/demo_final.mp4 --blur-bg
 
 ## 4. Results Summary
 
-### 4-1. Model Architecture (`Exp 10` Frozen Final vs. `Exp 0` Baseline)
+### 4-1. Model Architecture (`Exp 10` Final Design Model vs. `Exp 0` Baseline)
 
 ![Model architecture](results/figures/fig0_architecture.png)
 
@@ -97,7 +97,7 @@ python scripts/p4_predict.py --build-demo --out outputs/demo_final.mp4 --blur-bg
 | `exp7` | `CosineAnnealingLR (1e-3 → 0, 30ep)` | `(30, 72)` (`189w`) | `44,483` | `0.891 ± 0.013` | `0.897 ± 0.020` | `34.7%` | 채택(수렴 안정화) |
 | `exp8` | **4분기 다중 팽창 `MS-TCN` (`d=1,2,4+MaxPool`)** | `(30, 72)` (`189w`) | **`30,435`** | `0.893 ± 0.017` | `0.906 ± 0.031` | `34.6%` | **채택(`-31.6%` 경량화)** |
 | `exp9` | 수작업 양손 기하 6채널 추가 (`30×78`) | `(30, 78)` (`189w`) | `32,355` | `0.884 ± 0.019` | `0.917 ± 0.028` | `37.5%` | 기각(`exp8` 복귀) |
-| **`exp10`** | **`Label Smoothing (0.05)` 과신 억제** | **`(30, 72)` (`189w`)** | **`30,435`** | **`0.892 ± 0.018`** | **`0.910 ± 0.037`** | **`26.1%`** | **최종 동결(CNN 최저 과신)** |
+| **`exp10`** | **`Label Smoothing (0.05)` 과신 억제** | **`(30, 72)` (`189w`)** | **`30,435`** | **`0.892 ± 0.018`** | **`0.910 ± 0.037`** | **`26.1%`** | **최종 설계(CNN 최저 과신)** |
 
 ### 4-3. 독립 테스트셋 평가 (`24`개 직접 촬영 웹캠 영상, `148`개 윈도우) 및 개발 경위·한계
 
@@ -107,8 +107,8 @@ python scripts/p4_predict.py --build-demo --out outputs/demo_final.mp4 --blur-bg
 | **Final (`final_model.pth` = `exp10`)** | **`83.8%`** (`+41.2%p`) | **`0.839`** (`+0.468`) | **`87.5%`** (`21/24`, `+37.5%p`) | **`100%`** (`9/9`) | **`100%`** (`7/7`) | **`62.5%`** (`5/8`) | **`91.7%`** (`+33.3%p`) | **`90.0%`** (`+50.0%p`) |
 
 - **통계적 유의성**: `24`개 클립 중 `9`개가 오답→정답으로 개선되고 정답→오답 악화는 `0`개입니다 (**McNemar exact `p = 0.004`**, `21/24`의 95% Wilson 신뢰구간 **`69.0% ~ 95.7%`**).
-- **1·2차 동결 경위 및 한계 투명 공개**:
-  1. 1차 동결(`exp7`, 전신 `UTD+KTH` Clap 사용) 평가에서 `45.8% (11/24, Clap 0/9)`가 관찰되어 학습 `Clap`에만 상반신 샘플이 없던 프레이밍 편향을 확인한 뒤, `KTH`를 공개 YouTube 상반신 박수 8개로 교체하고 CV 기준으로 2차 동결(`exp10`, `87.5%`)을 수행했습니다(테스트 클립·임계값 튜닝은 없었으나 테스트 실패 모드를 1회 참조한 한계가 있음).
+- **1·2차 설계 모델 검증 경위 및 한계 투명 공개**:
+  1. 1차 설계 모델(`exp7`, 전신 `UTD+KTH` Clap 사용) 평가에서 `45.8% (11/24, Clap 0/9)`가 관찰되어 학습 `Clap`에만 상반신 샘플이 없던 프레이밍 편향을 확인한 뒤, `KTH`를 공개 YouTube 상반신 박수 8개로 교체하고 CV 기준으로 2차(최종) 설계 모델(`exp10`, `87.5%`)을 확정했습니다(테스트 클립·임계값 튜닝은 없었으나 테스트 실패 모드를 1회 참조한 한계가 있음).
   2. 상반신 학습 데이터에서 `Clap`(YouTube `30 fps`)과 `Swipe`(Smart-TV `15 fps`)의 출처·원본 FPS가 클래스와 겹치며, 독립 테스트셋은 1인 피험자 `24`개 클립(첫 평가 전 촬영 개시 예비 테이크 `#01` 1건 제외 및 녹화 종료 버튼 조작 말미 `0.70 s` 일괄 절단; `55°` 급사선은 `n=2` 사례 관찰)으로 구성되어 있습니다.
 - 상세 인과 로그 (진단 → 변경 → 결과 → 해석): [`results/experiments.md`](results/experiments.md)
 - 정량 분석 및 잔여 실패 사례 3건(`3/24`: 복귀 스트로크 2건 + `55°` 교차 가림 1건) 고찰: [`results/analysis.md`](results/analysis.md)

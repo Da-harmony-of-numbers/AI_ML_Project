@@ -106,7 +106,7 @@ HTML = """<!DOCTYPE html>
   <rect x="32" y="114" width="1516" height="14" fill="#eff6ff"/>
   <line x1="32" y1="128" x2="1548" y2="128" stroke="#bfdbfe" stroke-width="1.2"/>
   <text x="52" y="114" font-size="14.8" font-weight="800" fill="#1e3a8a">
-    A. Proposed Architecture — Multi-Scale Dilated TCN + Temporal Pyramid Pooling (Exp 10, Frozen Final Model)
+    A. Proposed Architecture — Multi-Scale Dilated TCN + Temporal Pyramid Pooling (Exp 10, Final Design Model)
   </text>
   <rect x="1226" y="96" width="302" height="24" rx="12" fill="#1d4ed8"/>
   <text x="1377" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">

@@ -165,7 +165,7 @@ def fig2_progression():
     ax.set_ylim(0.72, 1.03)
     ax.set_ylabel("5-Fold Person CV (5 splits × 3 seeds)")
     ax.legend(loc="lower right", fontsize=8.2)
-    ax.set_title("Figure 2. Multi-split person-level CV (Exp 0 raw [inflated by FPS cue] vs. Exp 1->10 30Hz chain; E10 frozen)", loc="left")
+    ax.set_title("Figure 2. Multi-split person-level CV (Exp 0 raw [inflated by FPS cue] vs. Exp 1->10 30Hz chain; E10 final design)", loc="left")
     save(fig, "fig2_progression.png")
 
     NUM["progression"] = {
@@ -354,7 +354,7 @@ def fig7_domain_alignment():
     ax.legend(loc="lower right", fontsize=7.2, frameon=True, facecolor="white", framealpha=0.92, edgecolor="#dddddd")
 
     ax = axes[1]
-    stages = ["1st Freeze (Exp 7)\nFull-body Clap only", "2nd Freeze (Exp 10)\nSymmetric Clap + MS-TCN"]
+    stages = ["1st Design (Exp 7)\nFull-body Clap only", "2nd Final Design (Exp 10)\nSymmetric Clap + MS-TCN"]
     clap_rec = [0.0, 100.0]
     all_acc = [45.8, 87.5]
     xp = np.arange(2)
@@ -370,7 +370,7 @@ def fig7_domain_alignment():
     ax.legend(loc="upper left", fontsize=7.8)
     ax.set_title("B. Impact of eliminating framing shortcut", loc="left", fontsize=9.3)
 
-    fig.suptitle("Figure 7. Post-1st-freeze diagnosis & symmetric Clap fix lifted Seated Clap from 0% (0/9) to 100% (9/9)",
+    fig.suptitle("Figure 7. Post-1st-design diagnosis & symmetric Clap fix lifted Seated Clap from 0% (0/9) to 100% (9/9)",
                  x=0.01, ha="left", fontsize=10, fontweight="bold", y=1.04)
     save(fig, "fig7_failure_domain_shift.png")
 
@@ -438,7 +438,7 @@ def write_experiments_md():
         ("exp7", "`2×` 양손 미러 증강 데이터에서 고정 학습률(`1e-3`)의 후반부 수렴 진동",
          "스케줄러: 고정 `Adam(1e-3) → CosineAnnealingLR(1e-3 → 0, 30ep)`",
          f"Win F1 `{MS['exp7']['window_macro_f1']['mean']:.3f}±{MS['exp7']['window_macro_f1']['split_std']:.3f}`, Clip `{MS['exp7']['clip_acc']['mean']:.3f}`, 과신 `42.8%→34.7%`",
-         "윈도우 F1 상승 및 오답 과신 `-8.1%p` 안정화 *(1차 동결 시점 백본)*; 상반신 박수 충돌(`0.1s`)과 긴 스와이프(`0.43s`) 동시 분리를 위해 `MS-TCN` 도입"),
+         "윈도우 F1 상승 및 오답 과신 `-8.1%p` 안정화 *(1차 설계 모델 백본)*; 상반신 박수 충돌(`0.1s`)과 긴 스와이프(`0.43s`) 동시 분리를 위해 `MS-TCN` 도입"),
         ("exp8", "단일 `Conv2(k=5, RF=0.30s)`의 고정 시간 수용영역 한계",
          "아키텍처 수정 #2: `Conv2` → **4분기 다중 팽창 `MS-TCN` (`d=1,2,4 + MaxPool + Residual`, `30.4K`)**",
          f"**Clip `{MS['exp8']['clip_acc']['mean']:.3f}±{MS['exp8']['clip_acc']['split_std']:.3f}`**, **Win F1 `{MS['exp8']['window_macro_f1']['mean']:.3f}`** (파라미터 `-31.6%`)",
@@ -450,7 +450,7 @@ def write_experiments_md():
         ("exp10", "`Exp 8` 오답 윈도우의 `34.6%`가 확신도 `0.8` 초과 → 클립 평균 시 단일 오답 역전 위험",
          "확신도 보정 정규화: `Exp 8` + `CrossEntropyLoss(label_smoothing=0.05)` (`+0` params)",
          f"**Clip `{MS['exp10']['clip_acc']['mean']:.3f}±{MS['exp10']['clip_acc']['split_std']:.3f}`**, **Win F1 `{MS['exp10']['window_macro_f1']['mean']:.3f}`**, **과신 `26.1%±3.1%`**",
-         "**채택 및 2차 최종 동결 (`final_model.pth`)**: CNN 최고 다중분할 클립 정확도(`91.0%`) 및 최저 오답 과신율(`26.1%`, 평균 `0.666`) 달성"),
+         "**채택 및 최종 설계 모델 확정 (`final_model.pth`)**: 채택 체인 최고 클립 정확도(`91.0%`), 높은 Win F1(`0.892`) 유지 및 최저 오답 과신율(`26.1%`, 평균 `0.666`) 달성"),
     ]
     lines = [
         "# Causal Experiment Log (5-Fold Person-Level CV: 5 Split Seeds × 3 Model Seeds on 24 True Person Groups)",
